@@ -1,0 +1,6 @@
+{
+  "name": "Lupus in Fabula — Online Slim",
+  "description": "Versione digitale semplificata di Lupus in Fabula da giocare dal vivo attorno a un tavolo con lo smartphone, senza carte fisiche né narratore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
