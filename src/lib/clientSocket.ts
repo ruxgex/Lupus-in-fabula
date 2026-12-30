@@ -87,9 +87,14 @@ export interface SocketHandlers {
   onConnectionChange: (connected: boolean) => void;
 }
 
+// Il piano gratuito di Render spegne il server dopo 15 minuti senza messaggi,
+// e con lui la partita: durante le discussioni il gioco non ne manda.
+const PING_MS = 60_000;
+
 export class GameSocketClient {
   private ws: WebSocket | null = null;
   private reconnectTimer: number | null = null;
+  private pingTimer: number | null = null;
   private closedManually = false;
   private session: SavedSession;
   private handlers: SocketHandlers;
@@ -115,6 +120,10 @@ export class GameSocketClient {
         playerId: this.session.playerId,
         token: this.session.token,
       });
+      this.stopPing();
+      this.pingTimer = window.setInterval(() => {
+        if (!this.closedManually) this.send({ type: 'ping' });
+      }, PING_MS);
     };
 
     ws.onmessage = (event) => {
@@ -137,6 +146,7 @@ export class GameSocketClient {
     };
 
     ws.onclose = () => {
+      this.stopPing();
       this.handlers.onConnectionChange(false);
       if (!this.closedManually) {
         this.reconnectTimer = window.setTimeout(() => this.connect(), 1500);
@@ -154,8 +164,16 @@ export class GameSocketClient {
     }
   }
 
+  private stopPing() {
+    if (this.pingTimer !== null) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+  }
+
   disconnect(leaveRoom = false) {
     this.closedManually = true;
+    this.stopPing();
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

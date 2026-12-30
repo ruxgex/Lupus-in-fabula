@@ -271,6 +271,9 @@ async function startServer() {
       }
 
       const type = msg.type;
+      // Tiene sveglio il server mentre si discute a voce (vedi clientSocket.ts)
+      if (type === 'ping') return;
+
       if (type === 'auth') {
         const code = String(msg.roomCode || '').trim().toUpperCase();
         const token = String(msg.token || '');
