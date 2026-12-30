@@ -164,7 +164,6 @@ export function HomeView({
             <Sprite name="scena-lupo" className="!h-full !w-full object-cover object-[60%_50%]" />
           </span>
         </div>
-        <p className="mt-3 text-balance">Dal vivo, da 4 a 15 persone. Senza carte e senza narratore.</p>
       </div>
       <div className="mx-auto grid w-full max-w-sm gap-2.5">
         <Button data-start="true" onClick={() => go('create')}>
