@@ -1,0 +1,13 @@
+# Pubblicazione su Render: New > Blueprint, scegli il repository e il branch.
+services:
+  - type: web
+    name: lupus-in-fabula
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: bun install --frozen-lockfile && bun run build
+    startCommand: bun run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production

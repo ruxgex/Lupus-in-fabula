@@ -1,0 +1,194 @@
+{
+ "clessidra": [
+  17,
+  23
+ ],
+ "cursore": [
+  16,
+  11
+ ],
+ "fumetto-dubbio": [
+  20,
+  20
+ ],
+ "fumetto-esclama": [
+  19,
+  20
+ ],
+ "fumetto-si": [
+  20,
+  19
+ ],
+ "fuoco": [
+  25,
+  24
+ ],
+ "gruppo-forche": [
+  19,
+  14
+ ],
+ "gruppo-occhi": [
+  15,
+  11
+ ],
+ "gruppo-scudi": [
+  15,
+  17
+ ],
+ "gruppo-zanne": [
+  16,
+  15
+ ],
+ "lanterna": [
+  17,
+  25
+ ],
+ "lapide": [
+  27,
+  22
+ ],
+ "lettera": [
+  21,
+  15
+ ],
+ "libro": [
+  26,
+  20
+ ],
+ "ruolo-cacciatore": [
+  37,
+  36
+ ],
+ "ruolo-contadino": [
+  39,
+  34
+ ],
+ "ruolo-guardia": [
+  33,
+  36
+ ],
+ "ruolo-lupo_mannaro": [
+  38,
+  35
+ ],
+ "ruolo-matto": [
+  33,
+  35
+ ],
+ "ruolo-veggente": [
+  35,
+  35
+ ],
+ "scena-giorno": [
+  80,
+  40
+ ],
+ "scena-lupo": [
+  77,
+  39
+ ],
+ "scena-notte": [
+  75,
+  39
+ ],
+ "scena-portone": [
+  66,
+  38
+ ],
+ "scena-rogo": [
+  75,
+  39
+ ],
+ "stemma-1": [
+  27,
+  30
+ ],
+ "stemma-10": [
+  27,
+  30
+ ],
+ "stemma-11": [
+  27,
+  30
+ ],
+ "stemma-12": [
+  27,
+  30
+ ],
+ "stemma-13": [
+  27,
+  30
+ ],
+ "stemma-14": [
+  27,
+  30
+ ],
+ "stemma-15": [
+  27,
+  30
+ ],
+ "stemma-2": [
+  27,
+  30
+ ],
+ "stemma-3": [
+  27,
+  30
+ ],
+ "stemma-4": [
+  27,
+  30
+ ],
+ "stemma-5": [
+  27,
+  30
+ ],
+ "stemma-6": [
+  27,
+  30
+ ],
+ "stemma-7": [
+  27,
+  30
+ ],
+ "stemma-8": [
+  27,
+  30
+ ],
+ "stemma-9": [
+  27,
+  30
+ ],
+ "stendardo-forche": [
+  31,
+  36
+ ],
+ "stendardo-giglio": [
+  19,
+  33
+ ],
+ "stendardo-lupi": [
+  26,
+  35
+ ],
+ "stendardo-occhi": [
+  31,
+  36
+ ],
+ "stendardo-scudi": [
+  31,
+  36
+ ],
+ "stendardo-villaggio": [
+  21,
+  32
+ ],
+ "stendardo-zanne": [
+  31,
+  36
+ ],
+ "torcia": [
+  7,
+  13
+ ]
+}

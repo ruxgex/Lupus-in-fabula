@@ -1,4 +1,4 @@
-import { buildRecommendedDeck, ROLE_DEFINITIONS, type Faction, type PresetMode, type RoleId } from './roles';
+import { buildRecommendedDeck, isPassiveAtNight, ROLE_DEFINITIONS, type Faction, type PresetMode, type RoleId } from './roles';
 import type {
   ClientGameView,
   DawnReport,
@@ -57,6 +57,7 @@ export function createRoom(code: string, hostPlayer: Pick<Player, 'id' | 'token'
     lastDawnReport: null,
     lastVoteReport: null,
     kamikazeContext: null,
+    suspicions: [],
     winner: null,
     winReason: null,
   };
@@ -90,7 +91,7 @@ export function startMatch(room: GameRoom, rng: () => number = Math.random): { o
   const deck = getActiveDeck(room);
   const hasDarkRole = deck.some((r) => ROLE_DEFINITIONS[r].faction === 'wolves');
   if (!hasDarkRole) {
-    return { ok: false, error: 'Inserisci almeno un Lupo Mannaro o un ruolo dei Lupi nel mazzo.' };
+    return { ok: false, error: 'Inserisci almeno un Lupo Mannaro o un ruolo dei Lupi tra i personaggi.' };
   }
 
   const shuffled = shuffleArray(deck.slice(0, room.players.length), rng);
@@ -119,6 +120,7 @@ export function startMatch(room: GameRoom, rng: () => number = Math.random): { o
   room.lastDawnReport = null;
   room.lastVoteReport = null;
   room.kamikazeContext = null;
+  room.suspicions = [];
   room.winner = null;
   room.winReason = null;
 
@@ -134,6 +136,7 @@ export function resetToLobby(room: GameRoom): void {
   room.lastDawnReport = null;
   room.lastVoteReport = null;
   room.kamikazeContext = null;
+  room.suspicions = [];
   room.winner = null;
   room.winReason = null;
   for (const p of room.players) {
@@ -192,6 +195,24 @@ export function checkWinCondition(players: Player[]): { winner: Faction; reason:
   return null;
 }
 
+/** Un sospetto per notte: rimandarlo sostituisce il precedente. */
+function recordSuspicion(room: GameRoom, playerId: string, targetId: string | null | undefined): void {
+  room.suspicions = room.suspicions.filter((s) => s.playerId !== playerId || s.round !== room.round);
+  const target = room.players.find((p) => p.id === targetId && p.alive && p.id !== playerId);
+  if (target) {
+    room.suspicions.push({ round: room.round, playerId, correct: target.faction === 'wolves' });
+  }
+}
+
+/** Il primo volto libero tra i quindici, così al tavolo non ci sono due facce uguali. */
+export function pickFreeAvatar(players: Player[]): number {
+  const taken = new Set(players.map((p) => p.avatarIndex));
+  for (let i = 1; i <= 15; i++) {
+    if (!taken.has(i)) return i;
+  }
+  return (players.length % 15) + 1;
+}
+
 export function submitNightAction(
   room: GameRoom,
   playerId: string,
@@ -206,10 +227,8 @@ export function submitNightAction(
   }
 
   const def = ROLE_DEFINITIONS[actor.role];
-  const needsTarget =
-    def.nightAction !== 'sleep' &&
-    !(def.nightAction === 'copy_role_night1' && room.round > 1) &&
-    def.nightAction !== 'ask_role_presence';
+  const isPassive = isPassiveAtNight(actor.role, room.round);
+  const needsTarget = !isPassive && def.nightAction !== 'ask_role_presence';
 
   if (needsTarget && !submission.skip) {
     if (!submission.targetPlayerId) {
@@ -231,9 +250,13 @@ export function submitNightAction(
     return { ok: false, error: 'Seleziona un personaggio su cui indagare.' };
   }
 
+  if (isPassive) {
+    recordSuspicion(room, actor.id, submission.skip ? null : submission.targetPlayerId);
+  }
+
   room.nightSubmissions[playerId] = {
     playerId,
-    targetPlayerId: submission.targetPlayerId ?? null,
+    targetPlayerId: isPassive ? null : submission.targetPlayerId ?? null,
     targetRoleId: submission.targetRoleId ?? null,
     skip: Boolean(submission.skip),
   };
@@ -767,8 +790,10 @@ export function resolveKamikazeRevenge(
   if (nextPhase === 'DAWN_DAY' && room.lastDawnReport) {
     room.lastDawnReport.eliminatedIds.push(victim.id);
     room.lastDawnReport.eliminatedNames.push(`${victim.name} (Kamikaze)`);
+    room.lastDawnReport.draggedByKamikaze = victim.name;
     room.lastDawnReport.summaryText += ` Il Kamikaze ha trascinato con sé ${victim.name}!`;
   } else if (nextPhase === 'NIGHT' && room.lastVoteReport) {
+    room.lastVoteReport.draggedByKamikaze = victim.name;
     room.lastVoteReport.summaryText += ` Prima di cadere, il Kamikaze ha trascinato con sé ${victim.name}!`;
   }
 
@@ -839,6 +864,8 @@ export function projectClientState(room: GameRoom, viewerId: string): ClientGame
       base.revealedOriginalRole = p.originalRole;
       base.revealedFaction = p.faction;
       base.transformedByVampire = p.transformedByVampire;
+      const mine = room.suspicions.filter((s) => s.playerId === p.id);
+      base.suspicionScore = { hits: mine.filter((s) => s.correct).length, total: mine.length };
     }
 
     return base;
@@ -854,6 +881,10 @@ export function projectClientState(room: GameRoom, viewerId: string): ClientGame
             name: p.name,
             alive: p.alive,
             role: p.role!,
+            nightTargetId:
+              room.phase === 'NIGHT' && me.alive && me.role === 'lupo_mannaro' && p.role === 'lupo_mannaro'
+                ? room.nightSubmissions[p.id]?.targetPlayerId ?? null
+                : null,
           }))
       : [];
 

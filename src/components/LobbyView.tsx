@@ -1,19 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
-import { Check, Copy, Share2, SlidersHorizontal, UserMinus, LogOut, BookOpen } from 'lucide-react';
-import { ALL_ROLE_IDS, ROLE_DEFINITIONS, type PresetMode, type RoleId } from '../game/roles';
-import type { ClientGameView } from '../game/types';
-import {
-  BevelButton,
-  GothicCardShell,
-  HostCrownIcon,
-  OrnamentDivider,
-  ParchmentPanel,
-  RibbonBanner,
-  RolePortrait,
-  VillagerAvatar,
-} from './GothicPrimitives';
+import { Ic, RoleArt, Sprite } from '../art/sprites';
+import { SUIT_ORDER, SUITS } from '../game/lore';
+import { ROLE_DEFINITIONS, type PresetMode, type RoleId } from '../game/roles';
+import type { ClientGameView, PublicPlayer } from '../game/types';
 import { fxConfirm, fxCopy, fxSelect, fxTap } from '../lib/feedback';
+import { Button, ConfirmSheet, Dialogue, Seat, Sheet, Stage } from './ui';
 
 interface LobbyViewProps {
   game: ClientGameView;
@@ -21,409 +13,329 @@ interface LobbyViewProps {
   onSetPreset: (preset: PresetMode) => void;
   onSetCustomDeck: (deck: RoleId[]) => void;
   onKickPlayer: (playerId: string) => void;
-  onLeaveRoom: () => void;
-  onOpenRules: () => void;
+  onOpenMenu: () => void;
 }
 
-const PRESETS: Array<{ id: PresetMode; label: string }> = [
-  { id: 'classic', label: 'Classica' },
-  { id: 'mistero', label: 'Mistero' },
-  { id: 'caos', label: 'Oscura' },
+const MIN_PLAYERS = 4;
+const MAX_PLAYERS = 15;
+
+const PRESETS: Array<{ id: PresetMode; label: string; hint: string }> = [
+  { id: 'classic', label: 'Classico', hint: 'Lupi, Veggente, Guardia. Per chi comincia.' },
+  { id: 'mistero', label: 'Mistero', hint: 'Più indizi e più bugie da incrociare.' },
+  { id: 'caos', label: 'Oscuro', hint: 'Vampiro e Sosia: chi era con te può cambiare.' },
 ];
 
-export function LobbyView({
+function countRoles(deck: RoleId[]): Array<[RoleId, number]> {
+  const counts = new Map<RoleId, number>();
+  for (const id of deck) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return SUIT_ORDER.flatMap((s) => SUITS[s].roles)
+    .filter((id) => counts.has(id))
+    .map((id) => [id, counts.get(id)!]);
+}
+
+const persone = (n: number) => (n === 1 ? '1 persona' : `${n} persone`);
+const personaggi = (n: number) => (n === 1 ? '1 personaggio' : `${n} personaggi`);
+
+function DeckSheet({
   game,
-  onStartGame,
   onSetPreset,
   onSetCustomDeck,
-  onKickPlayer,
-  onLeaveRoom,
-  onOpenRules,
-}: LobbyViewProps) {
-  const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [copiedCode, setCopiedCode] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [showRoleConfig, setShowRoleConfig] = useState(false);
-  const [draftDeck, setDraftDeck] = useState<RoleId[]>(game.activeDeck);
+  onClose,
+}: Pick<LobbyViewProps, 'game' | 'onSetPreset' | 'onSetCustomDeck'> & { onClose: () => void }) {
+  const [draft, setDraft] = useState<RoleId[]>(game.activeDeck);
 
-  const shareUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/?room=${game.roomCode}` : '';
+  // L'elenco arriva nuovo a ogni messaggio del server: la bozza si riallinea solo
+  // se è cambiato davvero, non perché qualcuno si è seduto o riconnesso.
+  const serverDeck = game.activeDeck.join();
+  useEffect(() => {
+    setDraft(serverDeck.split(',') as RoleId[]);
+  }, [serverDeck]);
+
+  const target = Math.max(MIN_PLAYERS, game.players.length);
+  const diff = target - draft.length;
+  const hasWolf = draft.some((id) => ROLE_DEFINITIONS[id].faction === 'wolves');
+
+  const adjust = (id: RoleId, delta: 1 | -1) => {
+    fxSelect();
+    const next = [...draft];
+    if (delta > 0) next.push(id);
+    else next.splice(next.lastIndexOf(id), 1);
+    setDraft(next);
+    if (next.length === game.players.length && next.length >= MIN_PLAYERS && next.some((r) => ROLE_DEFINITIONS[r].faction === 'wolves')) {
+      onSetCustomDeck(next);
+    }
+  };
+
+  const status =
+    diff > 0
+      ? `Aggiungi ${personaggi(diff)}`
+      : diff < 0
+        ? `Togli ${personaggi(-diff)}`
+        : !hasWolf
+          ? 'Serve almeno un Predatore'
+          : game.players.length < MIN_PLAYERS
+            ? 'Potrai cambiarli quando sarete in 4'
+            : 'Ci siamo';
+
+  return (
+    <Sheet title="I personaggi" onClose={onClose}>
+      <fieldset className="grid gap-2">
+        <legend className="mb-2">Parti da un gruppo pronto</legend>
+        {PRESETS.map((p) => (
+          <label
+            key={p.id}
+            className="flex min-h-14 items-center gap-4 border-b-3 border-[var(--riga)] py-2 pl-1"
+          >
+            <input
+              type="radio"
+              name="preset"
+              className="pallino"
+              checked={game.preset === p.id}
+              onChange={() => {
+                fxSelect();
+                onSetPreset(p.id);
+              }}
+            />
+            <span className="leading-tight">
+              <strong className="block text-[1.5rem]">{p.label}</strong>
+              <span className="text-[var(--su-campo-2)]">{p.hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      <div className="sticky top-0 z-10 mt-5 flex items-baseline justify-between gap-3 bg-[var(--blu)] py-2.5 leading-tight">
+        <strong className="shrink-0 text-[1.5rem]">
+          {draft.length} su {target}
+        </strong>
+        <span role="status" className={diff === 0 && hasWolf ? 'text-right text-[#a9d17c]' : 'oro text-right'}>
+          {status}
+        </span>
+      </div>
+
+      {SUIT_ORDER.map((suit) => (
+        <section key={suit} className="mt-4">
+          <h3 className="flex items-center gap-3 text-[1.625rem]">
+            <Sprite name={`gruppo-${suit}`} scale={2} />
+            {SUITS[suit].name}
+          </h3>
+          <ul>
+            {SUITS[suit].roles.map((id) => {
+              const qty = draft.filter((r) => r === id).length;
+              const def = ROLE_DEFINITIONS[id];
+              return (
+                <li key={id} className="flex items-center gap-2.5 border-b-3 border-[var(--riga)] py-2">
+                  <span className="grid h-14 w-[3.25rem] shrink-0 place-items-end justify-center">
+                    <RoleArt role={id} scale={1.5} />
+                  </span>
+                  <span className="min-w-0 flex-1 leading-none">{def.name}</span>
+                  <button
+                    type="button"
+                    aria-label={`Togli ${def.name}`}
+                    disabled={qty === 0}
+                    onClick={() => adjust(id, -1)}
+                    className="bottone-vuoto bottone-quadro"
+                  >
+                    <Ic name="minus" />
+                  </button>
+                  <span className="w-5 text-center text-[1.625rem]">{qty}</span>
+                  <button
+                    type="button"
+                    aria-label={`Aggiungi ${def.name}`}
+                    disabled={qty >= def.maxCopies}
+                    onClick={() => adjust(id, 1)}
+                    className="bottone-vuoto bottone-quadro"
+                  >
+                    <Ic name="plus" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </Sheet>
+  );
+}
+
+export function LobbyView({ game, onStartGame, onSetPreset, onSetCustomDeck, onKickPlayer, onOpenMenu }: LobbyViewProps) {
+  const [qr, setQr] = useState('');
+  const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  const [editingDeck, setEditingDeck] = useState(false);
+  const [kicking, setKicking] = useState<PublicPlayer | null>(null);
+
+  const { players, me } = game;
+  const shareUrl = `${window.location.origin}/?room=${game.roomCode}`;
+  const missing = Math.max(0, MIN_PLAYERS - players.length);
+  const host = players.find((p) => p.isHost);
+  const deck = useMemo(() => countRoles(game.activeDeck), [game.activeDeck]);
 
   useEffect(() => {
-    setDraftDeck(game.activeDeck);
-  }, [game.activeDeck]);
-
-  useEffect(() => {
-    if (!shareUrl) return;
-    QRCode.toDataURL(shareUrl, {
-      width: 220,
-      margin: 1,
-      color: { dark: '#1a120b', light: '#f4e7cb' },
-    })
-      .then(setQrDataUrl)
+    QRCode.toString(shareUrl, { type: 'svg', margin: 0, color: { dark: '#33202a', light: '#0000' } })
+      .then((svg) => setQr(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`))
       .catch(() => {});
   }, [shareUrl]);
 
-  const handleCopyCode = async () => {
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(null), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+
+  const copy = async (what: 'code' | 'link') => {
     try {
-      await navigator.clipboard.writeText(game.roomCode);
-      setCopiedCode(true);
+      await navigator.clipboard.writeText(what === 'code' ? game.roomCode : shareUrl);
       fxCopy();
-      setTimeout(() => setCopiedCode(false), 1800);
+      setCopied(what);
     } catch {
       fxTap();
     }
   };
 
-  const handleShareLink = async () => {
-    fxCopy();
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Lupus in Fabula',
-          text: `Codice stanza: ${game.roomCode}`,
-          url: shareUrl,
-        });
-        return;
-      } catch {
-        // Fallback to clipboard copy
-      }
-    }
+  const share = async () => {
+    if (!navigator.share) return copy('link');
+    fxTap();
     try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2000);
-    } catch {
-      // Ignore
+      await navigator.share({ title: 'Lupus in Fabula', text: `Entra nel villaggio ${game.roomCode}`, url: shareUrl });
+    } catch (err) {
+      // Chiudere il pannello di condivisione è una scelta, non un errore
+      if (!(err instanceof DOMException && err.name === 'AbortError')) await copy('link');
     }
   };
-
-  const countInDeck = (roleId: RoleId) => draftDeck.filter((r) => r === roleId).length;
-  const targetDeckSize = Math.max(4, game.players.length);
-
-  const adjustRoleCount = (roleId: RoleId, delta: number) => {
-    const def = ROLE_DEFINITIONS[roleId];
-    const current = countInDeck(roleId);
-    const nextCount = Math.max(0, Math.min(def.maxCopies, current + delta));
-    if (nextCount === current) return;
-
-    fxSelect();
-    const updated = [...draftDeck];
-    if (delta > 0) {
-      updated.push(roleId);
-    } else {
-      const idx = updated.lastIndexOf(roleId);
-      if (idx >= 0) updated.splice(idx, 1);
-    }
-    setDraftDeck(updated);
-    if (updated.length === game.players.length && game.players.length >= 4) {
-      onSetCustomDeck(updated);
-    }
-  };
-
-  const deckSummaryCounts = game.activeDeck.reduce<Record<string, number>>((acc, id) => {
-    acc[id] = (acc[id] || 0) + 1;
-    return acc;
-  }, {});
-
-  const canStart = game.me.isHost && game.players.length >= 4 && game.players.length <= 15;
-  const missingPlayers = Math.max(0, 4 - game.players.length);
 
   return (
-    <main className="relative z-10 min-h-screen flex flex-col items-center justify-center p-3 sm:p-6">
-      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Primary Lobby Card */}
-        <section className="lg:col-span-7">
-          <GothicCardShell className="p-4 sm:p-5 animate-scroll-in">
-            <div className="flex items-center justify-between gap-2 mb-1">
+    <main className="schermata lg:max-w-5xl">
+      <div className="grid items-start gap-6 pb-8 lg:grid-cols-[27rem_1fr] lg:gap-12">
+        <div>
+      <Stage scene="portone" title="Alle porte" onMenu={onOpenMenu} className="lobby-scena" />
+      <Dialogue text={missing > 0 ? 'Il portone è aperto. Fai entrare gli altri: inquadrano, o scrivono il codice.' : 'Ci siete. Quando entra anche l’ultimo, si chiude il portone.'} />
+        <section aria-label="Invita al villaggio" className="carta -mx-1.5 mt-2">
+          <div className="flex items-center gap-4">
+            {qr ? (
+              <img src={qr} alt="Codice QR per entrare nel villaggio" className="size-32 shrink-0 lg:size-48" />
+            ) : (
+              <div className="size-32 shrink-0 lg:size-48" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="leading-none text-[var(--su-carta-2)]">Codice</p>
               <button
                 type="button"
-                onClick={() => {
-                  fxTap();
-                  onLeaveRoom();
-                }}
-                aria-label="Esci dalla lobby"
-                className="min-h-[40px] px-2.5 rounded border border-[#444b72] bg-[#171b30] text-[#d9caa8] hover:text-white inline-flex items-center gap-1.5 text-sm font-heading cursor-pointer whitespace-nowrap"
+                onClick={() => copy('code')}
+                aria-label={`Copia il codice ${game.roomCode}`}
+                className="flex min-h-11 items-center gap-2.5"
               >
-                <LogOut className="w-4 h-4" />
-                Esci
+                <span data-testid="room-code" className="text-[2.375rem] leading-none tracking-[0.04em]">
+                  {game.roomCode}
+                </span>
+                <Ic name={copied === 'code' ? 'check' : 'copy'} />
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  fxTap();
-                  onOpenRules();
-                }}
-                className="min-h-[40px] px-2.5 rounded border border-[#444b72] bg-[#171b30] text-[#d9caa8] hover:text-white inline-flex items-center gap-1.5 text-sm font-heading cursor-pointer whitespace-nowrap"
-              >
-                <BookOpen className="w-4 h-4" />
-                Ruoli
+              <button type="button" onClick={share} className="bottone-testo">
+                <Ic name="share" />
+                <span role="status">{copied === 'link' ? 'Link copiato' : copied === 'code' ? 'Codice copiato' : 'Manda il link'}</span>
               </button>
             </div>
+          </div>
+        </section>
+        </div>
 
-            <RibbonBanner title="Lobby" />
-
-            {/* Room Code + Scannable QR Code */}
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-center">
-              <div className="flex flex-col items-center sm:items-start">
-                <span className="font-heading text-xs font-bold text-[#dfd0b2] tracking-wide mb-1.5">
-                  Codice Partita
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyCode}
-                  aria-label={`Copia codice partita ${game.roomCode}`}
-                  className="parchment-surface w-full sm:w-auto min-w-[205px] min-h-[54px] px-4 py-2 rounded-md flex items-center justify-between gap-3 hover:brightness-105 active:scale-[0.985] transition-transform cursor-pointer"
-                >
-                  <span
-                    data-testid="room-code"
-                    className="font-code text-2xl sm:text-[28px] font-bold tracking-[0.14em] text-[#1e130c]"
-                  >
-                    {game.roomCode}
-                  </span>
-                  {copiedCode ? (
-                    <Check className="w-5 h-5 text-[#2f5b1a] shrink-0 animate-pop-in" />
-                  ) : (
-                    <Copy className="w-5 h-5 text-[#5b4128] shrink-0" />
-                  )}
-                </button>
-                <p className="text-xs text-[#b7bdd6] mt-1.5">
-                  {copiedCode ? 'Copiato' : 'Inquadra o condividi'}
-                </p>
-              </div>
-
-              <div className="flex justify-center">
-                <div className="p-2 rounded-md bg-[#f4e7cb] border-2 border-[#2a1c12] shadow-lg">
-                  {qrDataUrl ? (
-                    <img
-                      src={qrDataUrl}
-                      alt={`QR Code partita ${game.roomCode}`}
-                      className="w-28 h-28 sm:w-32 sm:h-32 block"
-                    />
-                  ) : (
-                    <div className="w-28 h-28 sm:w-32 sm:h-32 bg-[#e4cca0] flex items-center justify-center text-xs text-[#3b2818]">
-                      QR
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Players Roster */}
-            <ParchmentPanel className="mt-4">
-              <div className="flex items-center justify-between mb-2.5">
-                <h2 className="font-heading text-base sm:text-lg font-extrabold text-[#1f140d] tabular-nums">
-                  Giocatori ({game.players.length}/15)
-                </h2>
-                <span className="text-xs font-semibold text-[#5b4127] tabular-nums">
-                  {missingPlayers > 0 ? `+${missingPlayers} per iniziare` : 'Pronti'}
-                </span>
-              </div>
-
-              <ul className="space-y-1.5" data-testid="lobby-player-list">
-                {game.players.map((pl, idx) => (
-                  <li
-                    key={pl.id}
-                    style={{ animationDelay: `${Math.min(idx * 35, 280)}ms` }}
-                    className="parchment-row animate-row-in rounded px-2.5 py-2 flex items-center justify-between gap-2.5"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <VillagerAvatar index={pl.avatarIndex} name={pl.name} size="sm" />
-                      <span className="font-body text-lg font-bold text-[#1f140d] truncate">
-                        {pl.name}
-                        {pl.id === game.me.id ? ' · Tu' : ''}
+        <div className="grid gap-7 lg:pt-6">
+          <section>
+            <h2 className="mb-4 text-[1.75rem] leading-none">
+              {players.length === 1 ? 'Per ora ci sei tu' : `Siete in ${players.length}`}
+            </h2>
+            <ul className="posti lg:grid-cols-5" data-testid="lobby-player-list">
+              {players.map((p) => (
+                <li key={p.id} className="posto">
+                  <Seat player={p} meId={me.id} note={p.isHost ? (p.id === me.id ? 'tu, conduci' : 'conduce') : undefined} />
+                  {me.isHost && !p.isHost && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fxTap();
+                        setKicking(p);
+                      }}
+                      aria-label={`Togli ${p.name} dalla partita`}
+                      className="absolute -top-3 -right-2 grid size-11 place-items-start justify-items-end"
+                    >
+                      <span className="grid size-6 place-items-center border-3 border-[var(--contorno)] bg-[#5b5f82] text-[var(--crema)]">
+                        <Ic name="x" size={1.3} />
                       </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {pl.isHost ? (
-                        <HostCrownIcon className="w-5 h-5" />
-                      ) : (
-                        <Check aria-label="Pronto" className="w-5 h-5 text-[#2d6219] stroke-[3]" />
-                      )}
-                      {game.me.isHost && !pl.isHost && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            fxTap();
-                            onKickPlayer(pl.id);
-                          }}
-                          aria-label={`Rimuovi ${pl.name}`}
-                          className="min-w-[34px] min-h-[34px] rounded border border-[#7c352d]/40 text-[#7d2224] hover:bg-[#7d2224] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
-                        >
-                          <UserMinus className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </ParchmentPanel>
+                    </button>
+                  )}
+                </li>
+              ))}
+              {Array.from({ length: missing }, (_, i) => (
+                <li key={`vuoto-${i}`} className="posto-faccia min-h-36 justify-center opacity-60">
+                  <span className="posto-nota !text-[1.25rem]">posto libero</span>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-            {game.me.isHost && (
-              <div className="mt-3 lg:hidden">
+          <section>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h2 className="text-[1.75rem] leading-none">In questa partita</h2>
+              {me.isHost && (
                 <button
                   type="button"
+                  className="bottone-testo"
                   onClick={() => {
                     fxTap();
-                    setShowRoleConfig((v) => !v);
+                    setEditingDeck(true);
                   }}
-                  className="w-full min-h-[44px] px-3 py-2 rounded border border-[#4c557d] bg-[#1a1f36] text-[#ead9b7] font-heading text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <SlidersHorizontal className="w-4 h-4" />
-                  {showRoleConfig ? 'Chiudi Mazzo' : 'Configura Mazzo'}
+                  Cambia
                 </button>
-              </div>
-            )}
-
-            {/* Action Buttons */}
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <BevelButton variant="parchment" size="md" fullWidth onClick={handleShareLink}>
-                {copiedLink ? <Check className="w-4 h-4 animate-pop-in" /> : <Share2 className="w-4 h-4" />}
-                {copiedLink ? 'Link Copiato' : 'Condividi Link'}
-              </BevelButton>
-
-              {game.me.isHost ? (
-                <BevelButton
-                  variant="moss"
-                  size="md"
-                  fullWidth
-                  disabled={!canStart}
-                  onClick={() => {
-                    fxConfirm();
-                    onStartGame();
-                  }}
-                >
-                  Avvia Partita
-                </BevelButton>
-              ) : (
-                <div className="min-h-[46px] px-4 rounded-md border border-[#464e74] bg-[#191e34] flex items-center justify-center text-sm font-heading text-[#d6c8aa] text-center">
-                  Attendi l&apos;Host
-                </div>
               )}
             </div>
-          </GothicCardShell>
-        </section>
-
-        {/* Role Deck Panel */}
-        <aside className={`lg:col-span-5 ${showRoleConfig ? 'block' : 'hidden lg:block'}`}>
-          <GothicCardShell className="p-4 sm:p-5 animate-scroll-in">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-heading text-lg font-extrabold text-[#f2dfb6]">Mazzo</h2>
-              <span className="font-code text-xs text-[#c4c8df] tabular-nums">
-                {game.activeDeck.length} carte
-              </span>
-            </div>
-
-            {game.me.isHost && (
-              <div className="grid grid-cols-3 gap-1.5 mb-3">
-                {PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      fxSelect();
-                      onSetPreset(p.id);
-                    }}
-                    className={`min-h-[42px] px-2 py-1.5 rounded border font-heading text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
-                      game.preset === p.id
-                        ? 'bg-[#e3c898] text-[#1f140d] border-[#26180d]'
-                        : 'bg-[#1a1f36] text-[#d6c9ae] border-[#434b72] hover:bg-[#232a47]'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <ParchmentPanel>
-              <p className="text-[15px] leading-relaxed text-[#22140b] font-semibold">
-                {Object.entries(deckSummaryCounts).map(([roleId, qty], idx) => {
-                  const def = ROLE_DEFINITIONS[roleId as RoleId];
-                  return (
-                    <React.Fragment key={roleId}>
-                      {idx > 0 && (
-                        <span aria-hidden="true" className="mx-1.5 text-[#7a5b39]">
-                          ·
-                        </span>
-                      )}
-                      <span>
-                        {def.name}
-                        {qty > 1 && <span className="font-code text-xs text-[#7c2022] ml-1">x{qty}</span>}
-                      </span>
-                    </React.Fragment>
-                  );
-                })}
-              </p>
-
-              {game.me.isHost && (
-                <>
-                  <OrnamentDivider />
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-heading text-xs font-extrabold text-[#23150c] tabular-nums">
-                      Personalizza ({draftDeck.length}/{targetDeckSize})
-                    </span>
-                    {draftDeck.length !== targetDeckSize && (
-                      <span className="text-xs font-bold text-[#8b1e22] tabular-nums">
-                        {draftDeck.length < targetDeckSize
-                          ? `+${targetDeckSize - draftDeck.length}`
-                          : `-${draftDeck.length - targetDeckSize}`}
-                      </span>
-                    )}
-                  </div>
-                  <div className="max-h-72 overflow-y-auto pr-1 space-y-1.5">
-                    {ALL_ROLE_IDS.map((roleId) => {
-                      const def = ROLE_DEFINITIONS[roleId];
-                      const qty = countInDeck(roleId);
-                      return (
-                        <div
-                          key={roleId}
-                          className="flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-[#8e6f48]/45 bg-[#f2e2c2]/75"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <RolePortrait roleId={roleId} className="w-8 h-8 shrink-0" />
-                            <div className="min-w-0">
-                              <p className="font-heading text-xs font-bold text-[#1f140d] truncate">
-                                {def.name}
-                              </p>
-                              <p className="text-[11px] text-[#593f27]">
-                                {def.faction === 'wolves' ? 'Lupi' : 'Villaggio'}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              aria-label={`Rimuovi ${def.name}`}
-                              disabled={qty === 0}
-                              onClick={() => adjustRoleCount(roleId, -1)}
-                              className="w-8 h-8 rounded border border-[#523922] bg-[#e2c593] text-[#1f140d] font-bold disabled:opacity-35 cursor-pointer active:scale-95 transition-transform"
-                            >
-                              -
-                            </button>
-                            <span className="font-code w-6 text-center text-sm font-bold text-[#1f140d] tabular-nums">
-                              {qty}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`Aggiungi ${def.name}`}
-                              disabled={qty >= def.maxCopies}
-                              onClick={() => adjustRoleCount(roleId, 1)}
-                              className="w-8 h-8 rounded border border-[#523922] bg-[#e2c593] text-[#1f140d] font-bold disabled:opacity-35 cursor-pointer active:scale-95 transition-transform"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-            </ParchmentPanel>
-          </GothicCardShell>
-        </aside>
+            <ul className="grid grid-cols-4 gap-x-2 gap-y-3 lg:grid-cols-7">
+              {deck.map(([id, qty]) => (
+                <li key={id} className="text-center text-[1.125rem] leading-none">
+                  <span className="mb-1.5 grid h-[4.75rem] place-items-end justify-center">
+                    <RoleArt role={id} scale={2} />
+                  </span>
+                  {ROLE_DEFINITIONS[id].name}
+                  {qty > 1 && <span className="oro"> ×{qty}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       </div>
+
+      <div className="banco">
+        {me.isHost ? (
+          <Button
+            className="flex-1"
+            disabled={missing > 0 || players.length > MAX_PLAYERS}
+            onClick={() => {
+              fxConfirm();
+              onStartGame();
+            }}
+          >
+            {missing > 0 ? `${missing === 1 ? 'Manca' : 'Mancano'} ancora ${persone(missing)}` : 'Comincia la partita'}
+          </Button>
+        ) : (
+          <p className="flex min-h-14 flex-1 items-center justify-center text-center leading-tight" role="status">
+            {missing > 0
+              ? `${missing === 1 ? 'Manca' : 'Mancano'} ancora ${persone(missing)}.`
+              : `Quando ${host?.name ?? 'chi conduce'} chiude il portone, si comincia.`}
+          </p>
+        )}
+      </div>
+
+      {editingDeck && (
+        <DeckSheet game={game} onSetPreset={onSetPreset} onSetCustomDeck={onSetCustomDeck} onClose={() => setEditingDeck(false)} />
+      )}
+      {kicking && (
+        <ConfirmSheet
+          title={`Togliere ${kicking.name}?`}
+          body="Dovrà rientrare col codice se vuole giocare."
+          confirmLabel={`Sì, togli ${kicking.name}`}
+          onConfirm={() => onKickPlayer(kicking.id)}
+          onClose={() => setKicking(null)}
+        />
+      )}
     </main>
   );
 }

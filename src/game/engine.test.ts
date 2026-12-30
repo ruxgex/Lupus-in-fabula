@@ -5,6 +5,7 @@ import {
   beginVotingPhase,
   checkWinCondition,
   createRoom,
+  pickFreeAvatar,
   projectClientState,
   resolveKamikazeRevenge,
   resolveNightPhase,
@@ -211,4 +212,53 @@ test('win condition detects wolves parity and village victory', () => {
   room.players[2].alive = false;
   const wolvesWin = checkWinCondition(room.players);
   assert.equal(wolvesWin?.winner, 'wolves');
+});
+
+test('night suspicions have no effect and stay private until the end', () => {
+  const room = makeRoomWithRoles(['lupo_mannaro', 'contadino', 'contadino', 'contadino', 'contadino']);
+  beginNightPhase(room);
+  submitNightAction(room, 'p1', { targetPlayerId: 'p2' });
+  submitNightAction(room, 'p1', { targetPlayerId: 'p0' }); // ci ripensa: conta l'ultimo
+  submitNightAction(room, 'p2', { targetPlayerId: 'p3' });
+  submitNightAction(room, 'p3', { skip: true });
+  assert.equal(room.nightSubmissions.p1.targetPlayerId, null);
+  assert.equal(projectClientState(room, 'p0')!.players[1].suspicionScore, undefined);
+
+  const dawn = resolveNightPhase(room, () => 0);
+  assert.deepEqual(dawn.eliminatedIds, []);
+
+  room.phase = 'GAME_OVER';
+  const scores = projectClientState(room, 'p0')!.players.map((p) => p.suspicionScore);
+  assert.deepEqual(scores[1], { hits: 1, total: 1 });
+  assert.deepEqual(scores[2], { hits: 0, total: 1 });
+  assert.deepEqual(scores[3], { hits: 0, total: 0 });
+});
+
+test('only living werewolves see which target their pack picked, and only at night', () => {
+  const room = makeRoomWithRoles(['lupo_mannaro', 'lupo_mannaro', 'assassino', 'contadino', 'veggente', 'contadino', 'contadino', 'contadino']);
+  beginNightPhase(room);
+  submitNightAction(room, 'p0', { targetPlayerId: 'p3' });
+  submitNightAction(room, 'p2', { targetPlayerId: 'p4' });
+
+  const pack = projectClientState(room, 'p1')!.me.fellowWolves;
+  assert.equal(pack.find((w) => w.id === 'p0')?.nightTargetId, 'p3');
+  assert.equal(pack.find((w) => w.id === 'p2')?.nightTargetId, null); // l'Assassino agisce da solo
+  assert.ok(projectClientState(room, 'p2')!.me.fellowWolves.every((w) => w.nightTargetId === null));
+  for (const id of ['p3', 'p4']) {
+    const view = JSON.stringify(projectClientState(room, id));
+    assert.ok(!view.includes('nightTargetId'));
+  }
+
+  room.phase = 'DAWN_DAY';
+  assert.ok(projectClientState(room, 'p1')!.me.fellowWolves.every((w) => w.nightTargetId === null));
+});
+
+test('every seat gets a different face, even after someone leaves', () => {
+  const room = makeRoomWithRoles(['contadino']);
+  while (room.players.length < 15) {
+    room.players.push({ ...room.players[0], id: `x${room.players.length}`, avatarIndex: pickFreeAvatar(room.players) });
+  }
+  const [gone] = room.players.splice(4, 1);
+  assert.equal(pickFreeAvatar(room.players), gone.avatarIndex);
+  assert.equal(new Set(room.players.map((p) => p.avatarIndex)).size, 14);
 });

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PresetMode, RoleId } from './game/roles';
 import type { ClientGameView } from './game/types';
 import {
@@ -15,25 +15,39 @@ import {
   saveSession,
   type SavedSession,
 } from './lib/clientSocket';
-import {
-  fxDawnBreak,
-  fxElimination,
-  fxError,
-  fxNightFall,
-  fxVictory,
-  fxVoteOpen,
-} from './lib/feedback';
-import { AtmosphereFX, PhaseCurtain } from './components/AtmosphereFX';
+import { fxDawnBreak, fxElimination, fxError, fxNightFall, fxVictory, fxVoteOpen, setHushed } from './lib/feedback';
+import { PROVERB } from './game/lore';
 import { HomeView } from './components/HomeView';
 import { LobbyView } from './components/LobbyView';
 import { GamePlayViews } from './components/GamePlayViews';
 import { HowToPlayModal } from './components/HowToPlayModal';
+import { MenuSheet } from './components/MenuSheet';
+import { PhaseFlip, type PhaseCue } from './components/PhaseFlip';
+import type { Tone } from './components/ui';
 
-interface CurtainState {
-  key: number;
-  label: string;
-  sublabel?: string;
-  tone: 'night' | 'day' | 'vote' | 'end';
+// Il colore di fondo per ogni fase, usato anche dalla barra del browser
+const TONE_COLOR: Record<Tone, string> = {
+  tavolo: '#2f2942',
+  notte: '#191d3d',
+  giorno: '#35452c',
+  rogo: '#40161f',
+};
+
+function toneOf(game: ClientGameView | null): Tone {
+  switch (game?.phase) {
+    case 'NIGHT':
+      return 'notte';
+    case 'DAWN_DAY':
+      return 'giorno';
+    case 'VOTING':
+    case 'VOTE_RESULT':
+    case 'KAMIKAZE_REVENGE':
+      return 'rogo';
+    case 'GAME_OVER':
+      return game.winner === 'wolves' ? 'rogo' : 'giorno';
+    default:
+      return 'tavolo';
+  }
 }
 
 export default function App() {
@@ -42,7 +56,9 @@ export default function App() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [initialRoomCode, setInitialRoomCode] = useState('');
-  const [curtain, setCurtain] = useState<CurtainState | null>(null);
+  const [cue, setCue] = useState<PhaseCue | null>(null);
+  const [showMenu, setShowMenu] = useState(false);
+  const [online, setOnline] = useState(true);
 
   const socketRef = useRef<GameSocketClient | null>(null);
   const lastPhaseRef = useRef<string | null>(null);
@@ -69,7 +85,7 @@ export default function App() {
         setGame(null);
         setErrorBanner(msg);
       },
-      onConnectionChange: () => {},
+      onConnectionChange: setOnline,
     });
   }, []);
 
@@ -84,51 +100,47 @@ export default function App() {
     }
   }, [game]);
 
-  // Trigger sensory cues & brief non-blocking phase curtain on real transitions
+  const tone = toneOf(game);
   useEffect(() => {
+    document.body.style.backgroundColor = TONE_COLOR[tone];
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', TONE_COLOR[tone]);
+    setHushed(tone === 'notte');
+  }, [tone]);
+
+  // A ogni vero cambio di fase: un suono e uno stacco a tutto schermo. Vale il layout
+  // effect, così la nuova schermata non si intravede prima dello stacco.
+  useLayoutEffect(() => {
     if (!game) {
       lastPhaseRef.current = null;
-      setCurtain(null);
+      setCue(null);
       return;
     }
 
     const prev = lastPhaseRef.current;
     lastPhaseRef.current = game.phase;
-
     if (!prev || prev === game.phase) return;
 
-    let nextCurtain: Omit<CurtainState, 'key'> | null = null;
+    setShowMenu(false);
+    const next = (c: Omit<PhaseCue, 'key'>) => setCue({ key: Date.now(), ...c });
     if (game.phase === 'NIGHT') {
       fxNightFall();
-      nextCurtain = { label: `Notte ${game.round}`, sublabel: 'Silenzio al tavolo', tone: 'night' };
+      next({ scene: 'lupo', title: `Notte ${game.round}`, proverb: PROVERB.night });
     } else if (game.phase === 'DAWN_DAY') {
-      if (game.lastDawnReport && game.lastDawnReport.eliminatedIds.length > 0) {
-        fxElimination();
-      } else {
-        fxDawnBreak();
-      }
-      nextCurtain = { label: 'Alba', sublabel: `Giorno ${game.round}`, tone: 'day' };
+      fxDawnBreak();
+      next({ scene: 'giorno', title: 'È l’alba', proverb: PROVERB.dawn });
     } else if (game.phase === 'VOTING') {
       fxVoteOpen();
-      nextCurtain = { label: 'Votazione', sublabel: 'Scegli il sospettato', tone: 'vote' };
+      next({ scene: 'rogo', title: 'Si vota', proverb: PROVERB.vote });
     } else if (game.phase === 'KAMIKAZE_REVENGE') {
       fxElimination();
-      nextCurtain = { label: 'Kamikaze', sublabel: 'Ultimo gesto', tone: 'vote' };
     } else if (game.phase === 'GAME_OVER') {
-      fxVictory(game.winner === 'wolves');
-      nextCurtain = {
-        label: game.winner === 'wolves' ? 'Vittoria dei Lupi' : 'Vittoria del Villaggio',
-        tone: 'end',
-      };
-    }
-
-    if (nextCurtain) {
-      const id = Date.now();
-      setCurtain({ key: id, ...nextCurtain });
-      const timer = window.setTimeout(() => {
-        setCurtain((curr) => (curr?.key === id ? null : curr));
-      }, 900);
-      return () => clearTimeout(timer);
+      const wolves = game.winner === 'wolves';
+      fxVictory(wolves);
+      next({
+        scene: wolves ? 'lupo' : 'giorno',
+        title: 'È finita',
+        proverb: PROVERB.end,
+      });
     }
   }, [game]);
 
@@ -217,6 +229,8 @@ export default function App() {
     socketRef.current = null;
     clearSession();
     setGame(null);
+    setOnline(true);
+    setShowMenu(false);
     setInitialRoomCode('');
     window.history.replaceState({}, '', '/');
   };
@@ -226,40 +240,29 @@ export default function App() {
     socketRef.current?.send(payload);
   };
 
-  const atmosphereMood: 'night' | 'day' | 'fire' =
-    game?.phase === 'DAWN_DAY'
-      ? 'day'
-      : game?.phase === 'VOTING' || game?.phase === 'VOTE_RESULT' || game?.phase === 'KAMIKAZE_REVENGE'
-        ? 'fire'
-        : 'night';
-
-  const bgClass = game?.phase === 'DAWN_DAY' ? 'gothic-day-bg' : 'gothic-sky-bg';
+  const clearCue = useCallback(() => setCue(null), []);
+  const advancePhase = () => sendAction({ type: 'host:advance_phase', from: game?.phase });
+  const openRules = () => {
+    setShowMenu(false);
+    setShowRules(true);
+  };
 
   return (
-    <div className={`min-h-screen relative overflow-x-hidden transition-colors duration-500 ${bgClass}`}>
-      <AtmosphereFX mood={atmosphereMood} />
-
-      {curtain && (
-        <PhaseCurtain
-          key={curtain.key}
-          label={curtain.label}
-          sublabel={curtain.sublabel}
-          tone={curtain.tone}
-        />
+    <div data-tone={tone} className="min-h-dvh">
+      {game && !online && (
+        <p role="status" className="sticky top-0 z-50 bg-[var(--contorno)] px-4 py-2.5 text-center text-[var(--oro)]">
+          Connessione persa. Riprovo da solo, resta qui.
+        </p>
       )}
 
       {game && errorBanner && (
         <div
           role="alert"
-          className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-md border-2 border-[#330b0c] bg-[#8e2224] text-[#f9ebd1] shadow-xl flex items-center justify-between gap-3 animate-shake"
+          className="finestra fixed inset-x-2 top-2 z-[70] mx-auto flex max-w-md items-center justify-between gap-3 leading-tight"
         >
-          <span className="font-body text-sm sm:text-base font-semibold">{errorBanner}</span>
-          <button
-            type="button"
-            onClick={() => setErrorBanner(null)}
-            className="px-2 py-1 text-xs font-heading font-bold border border-[#f9ebd1]/40 rounded cursor-pointer"
-          >
-            OK
+          <span>{errorBanner}</span>
+          <button type="button" onClick={() => setErrorBanner(null)} className="bottone-testo shrink-0">
+            Ho capito
           </button>
         </div>
       )}
@@ -271,7 +274,7 @@ export default function App() {
           errorMessage={errorBanner}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
-          onOpenRules={() => setShowRules(true)}
+          onOpenRules={openRules}
           onClearError={() => setErrorBanner(null)}
         />
       ) : game.phase === 'LOBBY' ? (
@@ -281,27 +284,37 @@ export default function App() {
           onSetPreset={(preset: PresetMode) => sendAction({ type: 'lobby:set_preset', preset })}
           onSetCustomDeck={(deck: RoleId[]) => sendAction({ type: 'lobby:set_custom_deck', deck })}
           onKickPlayer={(targetPlayerId: string) => sendAction({ type: 'lobby:kick', targetPlayerId })}
-          onLeaveRoom={handleLeaveRoom}
-          onOpenRules={() => setShowRules(true)}
+          onOpenMenu={() => setShowMenu(true)}
         />
       ) : (
         <GamePlayViews
           game={game}
-          onConfirmRole={() => sendAction({ type: 'game:confirm_role' })}
-          onSubmitNightAction={(payload) => sendAction({ type: 'game:night_action', ...payload })}
-          onDayReady={() => sendAction({ type: 'game:day_ready' })}
-          onSubmitVote={(targetId, mayorPower = 'none') =>
-            sendAction({ type: 'game:vote', targetId, mayorPower })
-          }
-          onKamikazeTarget={(targetId) => sendAction({ type: 'game:kamikaze_target', targetId })}
-          onHostAdvancePhase={() => sendAction({ type: 'host:advance_phase' })}
-          onHostRematch={() => sendAction({ type: 'host:rematch' })}
-          onLeaveRoom={handleLeaveRoom}
-          onOpenRules={() => setShowRules(true)}
+          covered={cue !== null}
+          onOpenMenu={() => setShowMenu(true)}
+          act={{
+            confirmRole: () => sendAction({ type: 'game:confirm_role' }),
+            nightAction: (payload) => sendAction({ type: 'game:night_action', ...payload }),
+            dayReady: () => sendAction({ type: 'game:day_ready' }),
+            vote: (targetId, mayorPower = 'none') => sendAction({ type: 'game:vote', targetId, mayorPower }),
+            kamikazeTarget: (targetId) => sendAction({ type: 'game:kamikaze_target', targetId }),
+            advancePhase,
+            rematch: () => sendAction({ type: 'host:rematch' }),
+          }}
         />
       )}
 
-      {showRules && <HowToPlayModal onClose={() => setShowRules(false)} />}
+      {cue && <PhaseFlip key={cue.key} cue={cue} onDone={clearCue} />}
+
+      {game && showMenu && (
+        <MenuSheet
+          game={game}
+          onOpenRules={openRules}
+          onAdvance={advancePhase}
+          onLeave={handleLeaveRoom}
+          onClose={() => setShowMenu(false)}
+        />
+      )}
+      {showRules && <HowToPlayModal inPlay={game ? new Set(game.activeDeck) : undefined} onClose={() => setShowRules(false)} />}
     </div>
   );
 }

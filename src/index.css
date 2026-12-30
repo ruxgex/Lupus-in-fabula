@@ -1,387 +1,680 @@
 @import "tailwindcss";
+@import "@fontsource/jacquard-12/400.css";
+@import "@fontsource/jersey-15/400.css";
+
+/*
+ * UN RPG DA CONSOLE PORTATILE, 2001
+ *
+ * In alto la scena, sotto la finestra di dialogo: è lei il narratore che al tavolo manca.
+ * - Un pixel è sempre 3px (2 per i segni piccoli). Niente curve, sfumature o trasparenze morbide:
+ *   le ombre sono dure e le animazioni vanno a scatti.
+ * - Finestre blu = il gioco ti parla. Carta = cose scritte (lettera, conteggio dei voti).
+ * - Il bottone rosso è uno solo per schermata: tocca a te.
+ */
+:root {
+  --font-titolo: 'Jacquard 12', Georgia, serif;
+  --font-testo: 'Jersey 15', 'Trebuchet MS', sans-serif;
+
+  --contorno: #14111f;
+  --crema: #f8e6c0;
+  --oro: #ffc96b;
+  --blu: #26284a;
+}
+
+[data-tone] {
+  --su-campo: var(--crema);
+  --su-campo-2: #c9bfd6;
+  --su-carta: #33202a;
+  --su-carta-2: #6f4a3c;
+  background: var(--campo) url('./assets/pixel/ui-fondo.png') center top / 72px 48px;
+  color: var(--su-campo);
+}
+
+[data-tone='tavolo'] {
+  --campo: #2f2942;
+  --riga: #5a5174;
+}
+[data-tone='notte'] {
+  --campo: #191d3d;
+  --su-campo-2: #aeb6dc;
+  --riga: #3d4678;
+}
+[data-tone='giorno'] {
+  --campo: #35452c;
+  --su-campo-2: #cfd9b0;
+  --riga: #66794a;
+}
+[data-tone='rogo'] {
+  --campo: #40161f;
+  --su-campo-2: #e8b7a0;
+  --riga: #83363a;
+}
 
 @layer base {
-  :root {
-    --font-display: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
-    --font-heading: 'Cinzel', Georgia, serif;
-    --font-body: 'Crimson Pro', Georgia, serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-tactile: cubic-bezier(0.16, 1, 0.3, 1);
+  html {
+    -webkit-text-size-adjust: 100%;
   }
 
-  html,
   body {
     margin: 0;
-    padding: 0;
-    min-height: 100%;
-    background-color: #101321;
-    color: #f3e4c6;
-    font-family: var(--font-body);
+    min-height: 100dvh;
+    font-family: var(--font-testo);
+    font-size: 1.3125rem;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    font-synthesis: none;
     -webkit-tap-highlight-color: transparent;
   }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  strong,
+  b {
+    font-weight: 400;
+  }
+
+  button,
+  label {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--oro);
+    outline-offset: 3px;
+  }
 }
 
-.font-display {
-  font-family: var(--font-display);
+@layer components {
+  .px {
+    display: block;
+    height: auto;
+    max-width: none;
+    image-rendering: pixelated;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .titolo {
+    font-family: var(--font-titolo);
+    line-height: 0.85;
+  }
+
+  .oro {
+    color: var(--oro);
+  }
+
+  .rilievo {
+    text-shadow: 3px 0 var(--contorno), -3px 0 var(--contorno), 0 3px var(--contorno), 0 -3px var(--contorno),
+      3px 3px var(--contorno), -3px 3px var(--contorno), 3px -3px var(--contorno), -3px -3px var(--contorno), 0 6px var(--contorno);
+  }
+
+  .proverbio {
+    color: var(--su-campo-2);
+    text-wrap: balance;
+  }
+
+  /* ---- Schermata ---- */
+  .schermata {
+    min-height: 100dvh;
+    width: 100%;
+    max-width: 30rem;
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0 1rem;
+  }
+
+  .scena {
+    position: relative;
+    flex: none;
+    margin-inline: -1rem;
+    height: clamp(8.25rem, 25dvh, 13.5rem);
+    overflow: hidden;
+    background: var(--contorno);
+    border-bottom: 3px solid var(--contorno);
+    box-shadow: 0 3px 0 #e3a044, 0 6px 0 var(--contorno);
+  }
+
+  .lobby-scena .scena-fondo {
+    object-position: 50% 62%;
+  }
+
+  .scena-fondo {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 70%;
+  }
+
+  .scena-testa {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem 0 1rem;
+  }
+
+  .banco {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    margin: auto -1rem 0;
+    padding: 0.875rem 1rem max(0.875rem, env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    background: var(--blu);
+    box-shadow: 0 -3px 0 var(--contorno), 0 -6px 0 #e3a044, 0 -9px 0 var(--contorno);
+  }
+
+  /* ---- Finestre ---- */
+  .finestra,
+  .carta {
+    border: 18px solid transparent;
+    border-image: url('./assets/pixel/ui-finestra.png') 36 fill / 18px stretch;
+    color: var(--crema);
+  }
+
+  .finestra {
+    --su-campo-2: #b9bfe2;
+    --riga: #474c80;
+  }
+
+  .carta {
+    border-image-source: url('./assets/pixel/ui-carta.png');
+    color: var(--su-carta);
+    --su-campo-2: var(--su-carta-2);
+    --riga: #cda676;
+  }
+
+  .dialogo {
+    position: relative;
+    z-index: 2;
+    margin: -1.75rem -0.375rem 0;
+    min-height: 7.25rem;
+    padding: 0.125rem 0.25rem;
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+
+  .avanti {
+    position: absolute;
+    right: 0;
+    bottom: -0.375rem;
+    width: 15px;
+    height: 9px;
+    background: var(--oro);
+    clip-path: polygon(0 0, 100% 0, 100% 33%, 80% 33%, 80% 66%, 60% 66%, 60% 100%, 40% 100%, 40% 66%, 20% 66%, 20% 33%, 0 33%);
+    animation: su-giu 800ms steps(2, jump-none) infinite alternate;
+  }
+
+  /* ---- Bottoni ---- */
+  .bottone,
+  .bottone-vuoto {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    min-height: 3.75rem;
+    padding: 0 0.25rem;
+    border: 18px solid transparent;
+    border-block-width: 15px;
+    border-image: url('./assets/pixel/ui-bottone.png') 36 fill / 18px stretch;
+    font-size: 1.5rem;
+    line-height: 1;
+    text-align: center;
+    color: #fff3d6;
+    text-shadow: 0 2px 0 rgb(20 17 31 / 0.65);
+  }
+
+  .bottone-vuoto {
+    min-height: 3.5rem;
+    border-width: 12px;
+    border-image: url('./assets/pixel/ui-bottone2.png') 24 fill / 12px stretch;
+    font-size: 1.375rem;
+  }
+
+  .bottone:active:not(:disabled) {
+    border-image-source: url('./assets/pixel/ui-bottone-giu.png');
+    padding-top: 3px;
+  }
+
+  .bottone-vuoto:active:not(:disabled) {
+    border-image-source: url('./assets/pixel/ui-bottone2-giu.png');
+    padding-top: 3px;
+  }
+
+  .bottone:disabled {
+    border-image-source: url('./assets/pixel/ui-bottone-spento.png');
+    color: #b9bad0;
+  }
+
+  .bottone-vuoto:disabled {
+    opacity: 0.4;
+  }
+
+  .bottone-quadro {
+    width: 2.875rem;
+    min-height: 2.875rem;
+    border-width: 9px;
+    border-image-width: 12px;
+    padding: 0;
+    flex: none;
+  }
+
+  .bottone-testo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    color: var(--oro);
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+
+  .carta .bottone-testo {
+    color: #8a2f2c;
+  }
+
+  /* ---- Giocatori ---- */
+  .posti {
+    --volto: 3;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem 0.5rem;
+  }
+
+  /* villaggio affollato (o telefono stretto): stemmi più piccoli, per tenere tutti sotto gli occhi */
+  .posti:has(> :nth-child(11)) {
+    --volto: 2;
+  }
+
+  .posti:has(> :nth-child(11)) .posto-nome {
+    font-size: 1.125rem;
+  }
+
+  @media (max-width: 22rem) {
+    .posti {
+      --volto: 2;
+    }
+  }
+
+  .posto {
+    position: relative;
+    display: block;
+  }
+
+  .posto-faccia {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border: 9px solid transparent;
+    border-image: url('./assets/pixel/ui-posto.png') 24 fill / 12px stretch;
+    padding: 0.125rem 0 0;
+    text-align: center;
+    color: var(--crema);
+  }
+
+  .posto-volto {
+    display: grid;
+    place-items: end center;
+    height: calc(31px * var(--volto));
+    margin-bottom: 0.25rem;
+  }
+
+  .posto-nome {
+    font-size: 1.25rem;
+    line-height: 1;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  /* la riga c'è sempre, anche vuota: le caselle non cambiano altezza quando arriva una nota */
+  .posto-nota {
+    min-height: 1em;
+    font-size: 1.0625rem;
+    line-height: 1;
+    color: #aeb3d6;
+  }
+
+  .posto-morto .posto-nome {
+    color: #aeb3d6;
+  }
+
+  .posto-emote {
+    position: absolute;
+    top: -12px;
+    right: -6px;
+    animation: salta 240ms steps(3) both;
+    pointer-events: none;
+  }
+
+  .posto input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .posto:has(input:checked) .posto-faccia {
+    border-image-source: url('./assets/pixel/ui-posto-scelto.png');
+  }
+
+  .posto:has(input:focus-visible) {
+    outline: 3px solid var(--oro);
+    outline-offset: 3px;
+  }
+
+  .posto:has(input:disabled) {
+    opacity: 0.5;
+  }
+
+  .posto-manina {
+    display: none;
+    position: absolute;
+    top: 38%;
+    left: -12px;
+    animation: punta 500ms steps(2, jump-none) infinite alternate;
+    pointer-events: none;
+  }
+
+  .posto:has(input:checked) .posto-manina {
+    display: block;
+  }
+
+  .casella {
+    border: 9px solid transparent;
+    border-image: url('./assets/pixel/ui-posto.png') 24 fill / 12px stretch;
+  }
+
+  /* di notte i colori si spengono: da un metro ogni telefono è uguale agli altri */
+  [data-tone='notte'] .posti .px,
+  [data-tone='notte'] .notturno {
+    filter: saturate(0.45) brightness(0.85);
+  }
+
+  /* ---- La lettera ---- */
+  .lettera-tasto {
+    flex: none;
+    display: grid;
+    justify-items: center;
+    gap: 0.125rem;
+    min-width: 4.5rem;
+    font-size: 1.0625rem;
+    line-height: 1;
+    color: var(--crema);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .lettera-tasto:active .px {
+    transform: translateY(-3px);
+  }
+
+  .lettera-velo {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: max(1rem, env(safe-area-inset-top)) 0.875rem 6rem;
+    overflow-y: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .lettera-aperta {
+    animation: apri 200ms steps(4) both;
+  }
+
+  /* ---- Fogli (menu, regole, conferme) ---- */
+  .foglio {
+    width: calc(100% - 1rem);
+    max-width: 30rem;
+    max-height: calc(100dvh - 1rem);
+    margin: auto auto max(0.5rem, env(safe-area-inset-bottom));
+    background: none;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .foglio[open] {
+    display: flex;
+    animation: apri 160ms steps(4) both;
+  }
+
+  .foglio > .finestra {
+    width: 100%;
+    max-height: inherit;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #e3a044 transparent;
+  }
+
+  .foglio::backdrop {
+    background: rgb(12 10 22 / 0.78);
+  }
+
+  .foglio-intero {
+    max-width: 62rem;
+    height: calc(100dvh - 1rem);
+    margin: auto;
+  }
+
+  @media (min-width: 40rem) {
+    .foglio {
+      margin: auto;
+    }
+  }
+
+  .campo-testo {
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0 0.75rem;
+    background: #fff6e0;
+    color: #26182a;
+    border: 3px solid var(--contorno);
+    border-radius: 0;
+    box-shadow: inset 0 3px 0 #d8bd92;
+    font-size: 1.75rem;
+  }
+
+  .campo-testo:focus {
+    outline: 3px solid var(--oro);
+    outline-offset: 0;
+  }
+
+  .interruttore {
+    appearance: none;
+    flex: none;
+    margin-right: 3px;
+    width: 54px;
+    height: 30px;
+    background: #171830;
+    border: 3px solid var(--contorno);
+    box-shadow: 0 0 0 3px #8a8eac;
+    cursor: pointer;
+  }
+
+  .interruttore::before {
+    content: '';
+    display: block;
+    width: 21px;
+    height: 24px;
+    background: #8a8eac;
+    box-shadow: inset 0 -6px 0 #5b5f82;
+  }
+
+  .interruttore:checked {
+    background: #54743e;
+    box-shadow: 0 0 0 3px var(--oro);
+  }
+
+  .interruttore:checked::before {
+    margin-left: 27px;
+    background: var(--crema);
+    box-shadow: inset 0 -6px 0 #cda676;
+  }
+
+  .pallino {
+    appearance: none;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    background: #171830;
+    border: 3px solid var(--contorno);
+    box-shadow: 0 0 0 3px #8a8eac;
+    cursor: pointer;
+  }
+
+  .pallino:checked {
+    box-shadow: 0 0 0 3px var(--oro), inset 0 0 0 3px #171830;
+    background: var(--oro);
+  }
+
+  /* ---- Il cambio di fase ---- */
+  .stacco {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    background: #0d0b16;
+    color: var(--crema);
+    text-align: center;
+    animation: esci 300ms steps(4) 2150ms forwards;
+  }
+
+  .stacco-scena {
+    width: 100%;
+    max-width: 40rem;
+    animation: compari 480ms steps(5) 80ms both;
+  }
+
+  .stacco-testo {
+    padding-inline: 1.25rem;
+    animation: compari 300ms steps(4) 520ms both;
+  }
+
+  .fiamma {
+    animation: fiamma 640ms steps(1) infinite;
+  }
+
+  .trema {
+    animation: trema 280ms steps(4);
+  }
+
+  .colpo {
+    animation: trema 280ms steps(4), lampo 280ms steps(3);
+  }
 }
 
-.font-heading {
-  font-family: var(--font-heading);
-}
-
-.font-body {
-  font-family: var(--font-body);
-}
-
-.font-code {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Nocturnal early-2000s gothic woodcut background */
-.gothic-sky-bg {
-  background-color: #101322;
-  background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(84, 96, 158, 0.34) 0%, rgba(20, 24, 46, 0.76) 52%, rgba(11, 13, 24, 0.99) 100%),
-    repeating-linear-gradient(
-      45deg,
-      rgba(255, 240, 210, 0.014) 0px,
-      rgba(255, 240, 210, 0.014) 2px,
-      transparent 2px,
-      transparent 9px
-    );
-}
-
-.gothic-day-bg {
-  background-color: #182036;
-  background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(132, 160, 214, 0.42) 0%, rgba(34, 43, 72, 0.86) 56%, rgba(15, 18, 32, 0.99) 100%);
-}
-
-/* Hand-inked parchment scroll surface */
-.parchment-surface {
-  background-color: #e4cca0;
-  background-image:
-    radial-gradient(ellipse at 16% 10%, rgba(255, 249, 232, 0.52) 0%, transparent 52%),
-    radial-gradient(ellipse at 86% 92%, rgba(142, 102, 56, 0.36) 0%, transparent 58%),
-    linear-gradient(180deg, #ebd6ae 0%, #dfc290 55%, #d1ae77 100%);
-  color: #1f140d;
-  border: 2px solid #2b1d13;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 246, 224, 0.48),
-    inset 0 0 24px rgba(102, 68, 34, 0.26),
-    0 12px 28px rgba(0, 0, 0, 0.54);
-}
-
-.parchment-row {
-  background: linear-gradient(180deg, rgba(248, 236, 210, 0.9) 0%, rgba(227, 202, 159, 0.9) 100%);
-  border: 1.5px solid #59412b;
-  box-shadow: inset 0 1px 0 rgba(255, 250, 235, 0.68);
-  transition: transform 140ms var(--ease-tactile), border-color 140ms ease, background 160ms ease, box-shadow 160ms ease;
-}
-
-.parchment-row:active {
-  transform: scale(0.985);
-}
-
-.parchment-row-selected {
-  background: linear-gradient(180deg, #f5e5b8 0%, #e1bf7e 100%);
-  border: 2px solid #35501b;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 250, 230, 0.85),
-    0 3px 10px rgba(45, 68, 22, 0.26);
-  transition: transform 140ms var(--ease-tactile), border-color 140ms ease, box-shadow 160ms ease;
-}
-
-/* Ornate gothic card border */
-.gothic-frame {
-  border: 2px solid #3d4364;
-  box-shadow:
-    inset 0 0 0 2px #131627,
-    inset 0 0 0 3px #4e567e,
-    0 20px 52px rgba(0, 0, 0, 0.75);
-}
-
-/* Tactile early-2000s beveled RPG buttons with specular hover gleam */
-.rpg-btn {
-  position: relative;
-  overflow: hidden;
-  border: 2px solid #1c130d;
-  font-family: var(--font-heading);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  transition: transform 120ms var(--ease-tactile), filter 150ms ease, box-shadow 150ms ease;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.62);
-}
-
-.rpg-btn::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 248, 228, 0.16) 48%, transparent 72%);
-  transform: translateX(-115%);
-  transition: transform 420ms var(--ease-spring);
-  pointer-events: none;
-}
-
-.rpg-btn:hover:not(:disabled)::before {
-  transform: translateX(115%);
-}
-
-.rpg-btn::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border: 1px solid rgba(255, 240, 208, 0.34);
-  pointer-events: none;
-  border-radius: inherit;
-}
-
-.rpg-btn:hover:not(:disabled) {
-  filter: brightness(1.07);
-}
-
-.rpg-btn:active:not(:disabled) {
-  transform: translateY(2px) scale(0.985);
-}
-
-.rpg-btn:disabled {
-  opacity: 0.46;
-  cursor: not-allowed;
-  filter: saturate(0.5);
-}
-
-.rpg-btn-crimson {
-  background: linear-gradient(180deg, #9e2f31 0%, #7a2022 52%, #571315 100%);
-  color: #f8ebd1;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 198, 182, 0.38),
-    inset 0 -3px 0 rgba(42, 7, 8, 0.78),
-    0 6px 16px rgba(0, 0, 0, 0.56);
-}
-
-.rpg-btn-moss {
-  background: linear-gradient(180deg, #6c8d3f 0%, #4e692c 52%, #34481b 100%);
-  color: #f8f0dc;
-  box-shadow:
-    inset 0 2px 0 rgba(214, 242, 170, 0.38),
-    inset 0 -3px 0 rgba(24, 36, 12, 0.78),
-    0 6px 16px rgba(0, 0, 0, 0.52);
-}
-
-.rpg-btn-stone {
-  background: linear-gradient(180deg, #bcb09e 0%, #968978 52%, #706558 100%);
-  color: #1f1610;
-  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.45);
-  box-shadow:
-    inset 0 2px 0 rgba(255, 248, 236, 0.56),
-    inset 0 -3px 0 rgba(54, 46, 38, 0.66),
-    0 5px 14px rgba(0, 0, 0, 0.5);
-}
-
-.rpg-btn-parchment {
-  background: linear-gradient(180deg, #ebd3a8 0%, #cfa972 52%, #ae864e 100%);
-  color: #23160d;
-  text-shadow: 0 1px 0 rgba(255, 248, 228, 0.52);
-  box-shadow:
-    inset 0 2px 0 rgba(255, 246, 222, 0.62),
-    inset 0 -3px 0 rgba(88, 56, 24, 0.58),
-    0 4px 12px rgba(0, 0, 0, 0.46);
-}
-
-.wooden-sign {
-  background: linear-gradient(180deg, #8d5d38 0%, #6d4323 55%, #4f2e17 100%);
-  border: 2px solid #241309;
-  color: #f6e7c8;
-  box-shadow:
-    inset 0 2px 0 rgba(226, 179, 126, 0.38),
-    inset 0 -3px 0 rgba(34, 17, 7, 0.72),
-    0 6px 16px rgba(0, 0, 0, 0.56);
-}
-
-/* 3D Secret Role Card Flip Stage */
-.card-flip-stage {
-  perspective: 1200px;
-}
-
-.card-flip-inner {
-  position: relative;
-  transform-style: preserve-3d;
-  transition: transform 560ms var(--ease-spring);
-}
-
-.card-flip-inner.is-flipped {
-  transform: rotateY(180deg);
-}
-
-.card-face {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.card-face-back {
-  transform: rotateY(180deg);
-}
-
-/* Crimson Wax Seal */
-.wax-seal {
-  background: radial-gradient(circle at 35% 30%, #b73537 0%, #831d20 55%, #551012 100%);
-  border: 2px solid #35090a;
-  box-shadow:
-    inset 0 2px 4px rgba(255, 195, 180, 0.35),
-    inset 0 -3px 6px rgba(32, 4, 5, 0.7),
-    0 6px 18px rgba(0, 0, 0, 0.55);
-}
-
-/* Keyframes (strictly compositor-only transform & opacity) */
-@keyframes scroll-in {
+@keyframes compari {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
-@keyframes row-stagger {
-  from {
+@keyframes esci {
+  to {
     opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    visibility: hidden;
   }
 }
 
-@keyframes mote-drift {
+@keyframes apri {
+  from {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes salta {
+  from {
+    transform: translateY(9px);
+    opacity: 0;
+  }
+}
+
+@keyframes su-giu {
+  to {
+    transform: translateY(3px);
+  }
+}
+
+@keyframes punta {
+  to {
+    transform: translateX(-6px);
+  }
+}
+
+/* fuoco a due pose: basta specchiarlo */
+@keyframes fiamma {
   0% {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.75);
+    transform: none;
   }
   25% {
-    opacity: 0.55;
-  }
-  75% {
-    opacity: 0.42;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(12px, -46px, 0) scale(1.1);
-  }
-}
-
-@keyframes phase-curtain {
-  0% {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  18% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  72% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.03);
-  }
-}
-
-@keyframes float-slow {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
+    transform: scaleX(-1);
   }
   50% {
-    transform: translateY(-4px) rotate(1.5deg);
+    transform: none;
+    filter: brightness(1.12);
+  }
+  75% {
+    transform: scaleX(-1);
+    filter: brightness(1.06);
   }
 }
 
-@keyframes shake-x {
-  0%,
-  100% {
-    transform: translateX(0);
+@keyframes lampo {
+  from {
+    filter: brightness(3);
   }
-  20% {
-    transform: translateX(-5px);
+}
+
+@keyframes trema {
+  25% {
+    transform: translateX(-6px);
   }
-  40% {
-    transform: translateX(5px);
+  50% {
+    transform: translateX(6px);
   }
-  60% {
+  75% {
     transform: translateX(-3px);
   }
-  80% {
-    transform: translateX(3px);
-  }
-}
-
-@keyframes pop-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.65);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.animate-scroll-in {
-  animation: scroll-in 260ms var(--ease-spring) forwards;
-}
-
-.animate-row-in {
-  opacity: 0;
-  animation: row-stagger 240ms var(--ease-spring) forwards;
-}
-
-.animate-mote-drift {
-  animation: mote-drift 10s linear infinite;
-}
-
-.animate-phase-curtain {
-  animation: phase-curtain 860ms var(--ease-spring) forwards;
-}
-
-.animate-float-slow {
-  animation: float-slow 3.4s ease-in-out infinite;
-}
-
-.animate-shake {
-  animation: shake-x 320ms ease-out;
-}
-
-.animate-pop-in {
-  animation: pop-in 200ms var(--ease-spring) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-scroll-in,
-  .animate-row-in,
-  .animate-mote-drift,
-  .animate-phase-curtain,
-  .animate-float-slow,
-  .animate-shake,
-  .animate-pop-in {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
   }
-  .card-flip-inner {
-    transition: none !important;
-  }
-  .rpg-btn::before {
-    display: none;
+
+  /* il cartello resta leggibile, semplicemente non si muove */
+  .stacco {
+    animation-delay: 2150ms !important;
   }
 }

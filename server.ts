@@ -11,6 +11,7 @@ import {
   beginVotingPhase,
   createRoom,
   generateRoomCode,
+  pickFreeAvatar,
   projectClientState,
   resetToLobby,
   resolveKamikazeRevenge,
@@ -208,7 +209,7 @@ async function startServer() {
 
     const playerId = randomId('pl');
     const token = randomId('tk');
-    const avatarIndex = (room.players.length % 6) + 1;
+    const avatarIndex = pickFreeAvatar(room.players);
 
     room.players.push({
       id: playerId,
@@ -270,6 +271,9 @@ async function startServer() {
       }
 
       const type = msg.type;
+      // Tiene sveglio il server mentre si discute a voce (vedi clientSocket.ts)
+      if (type === 'ping') return;
+
       if (type === 'auth') {
         const code = String(msg.roomCode || '').trim().toUpperCase();
         const token = String(msg.token || '');
@@ -431,6 +435,8 @@ async function startServer() {
 
         case 'host:advance_phase': {
           if (!actor.isHost) return;
+          // Un doppio tap non deve saltare anche la fase successiva
+          if (typeof msg.from === 'string' && msg.from !== room.phase) return;
           clearRoomTimer(room.code);
           if (room.phase === 'ROLE_REVEAL') {
             beginNightPhase(room);
