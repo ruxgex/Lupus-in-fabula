@@ -59,6 +59,7 @@ export interface DawnReport {
   revivedNames: string[];
   mattoCancelledNight: boolean;
   summaryText: string;
+  draggedByKamikaze?: string | null;
 }
 
 export interface VoteReport {
@@ -69,12 +70,20 @@ export interface VoteReport {
   isTie: boolean;
   tally: Array<{ playerId: string; playerName: string; votes: number }>;
   summaryText: string;
+  draggedByKamikaze?: string | null;
 }
 
 export interface KamikazeContext {
   kamikazePlayerId: string;
   kamikazePlayerName: string;
   returnPhase: 'DAWN_DAY' | 'NIGHT';
+}
+
+/** Il sospetto di chi di notte non ha poteri: non ha effetti, si scopre a fine partita. */
+export interface Suspicion {
+  round: number;
+  playerId: string;
+  correct: boolean;
 }
 
 export interface GameRoom {
@@ -91,6 +100,7 @@ export interface GameRoom {
   lastDawnReport: DawnReport | null;
   lastVoteReport: VoteReport | null;
   kamikazeContext: KamikazeContext | null;
+  suspicions: Suspicion[];
   winner: Faction | null;
   winReason: string | null;
 }
@@ -111,6 +121,7 @@ export interface PublicPlayer {
   revealedOriginalRole?: RoleId | null;
   revealedFaction?: Faction | null;
   transformedByVampire?: boolean;
+  suspicionScore?: { hits: number; total: number };
 }
 
 export interface ClientGameView {
@@ -134,7 +145,8 @@ export interface ClientGameView {
     hasActed: boolean;
     mayorPowerUsed: boolean;
     lastGuardedTargetId: string | null;
-    fellowWolves: Array<{ id: string; name: string; alive: boolean; role: RoleId }>;
+    // `nightTargetId`: solo tra Lupi Mannari, per accordarsi in silenzio sulla vittima
+    fellowWolves: Array<{ id: string; name: string; alive: boolean; role: RoleId; nightTargetId: string | null }>;
     privateNotices: PrivateNotice[];
     currentSubmissionTargetId: string | null;
     currentSubmissionRoleId: RoleId | null;

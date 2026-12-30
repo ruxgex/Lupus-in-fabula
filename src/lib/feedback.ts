@@ -1,8 +1,30 @@
 // Unified Sensory Feedback Engine: Web Audio medieval foley + smartphone haptic patterns
 
 let audioCtx: AudioContext | null = null;
-let soundEnabled = true;
-let hapticsEnabled = true;
+let soundEnabled = readPref('lupus_sound');
+let hapticsEnabled = readPref('lupus_haptics');
+// Di notte i tocchi sono muti: un clic al tavolo direbbe a tutti chi sta agendo.
+let hushed = false;
+
+function readPref(key: string): boolean {
+  try {
+    return localStorage.getItem(key) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function writePref(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? 'on' : 'off');
+  } catch {
+    // Preferenza valida solo per questa visita
+  }
+}
+
+export function setHushed(next: boolean): void {
+  hushed = next;
+}
 
 export function isSoundEnabled(): boolean {
   return soundEnabled;
@@ -10,6 +32,7 @@ export function isSoundEnabled(): boolean {
 
 export function setSoundEnabled(enabled: boolean): void {
   soundEnabled = enabled;
+  writePref('lupus_sound', enabled);
 }
 
 export function isHapticsEnabled(): boolean {
@@ -18,6 +41,7 @@ export function isHapticsEnabled(): boolean {
 
 export function setHapticsEnabled(enabled: boolean): void {
   hapticsEnabled = enabled;
+  writePref('lupus_haptics', enabled);
 }
 
 export function vibrate(pattern: number | number[]): void {
@@ -110,12 +134,14 @@ function playNoiseBurst(duration: number, filterFreq: number, gainPeak = 0.05, d
 
 // Organic wooden tap for UI selections & buttons
 export function fxTap() {
+  if (hushed) return;
   vibrate(10);
   playTone(jitter(260, 0.06), 0.055, 'triangle', 0.045, 0, 140);
 }
 
 // Subtle selection tick for radio items
 export function fxSelect() {
+  if (hushed) return;
   vibrate(12);
   playTone(jitter(370, 0.05), 0.06, 'sine', 0.04, 0, 440);
   playTone(jitter(190, 0.04), 0.045, 'triangle', 0.03, 0);
@@ -123,6 +149,7 @@ export function fxSelect() {
 
 // Parchment card flip swoosh + crisp seal haptic
 export function fxCardFlip() {
+  if (hushed) return;
   vibrate([12, 32, 20]);
   playNoiseBurst(0.16, 1350, 0.055, 0);
   playTone(280, 0.14, 'triangle', 0.035, 0.04, 420);
@@ -130,6 +157,7 @@ export function fxCardFlip() {
 
 // Wax seal lock-in for night confirmation / vote cast
 export function fxConfirm() {
+  if (hushed) return;
   vibrate([16, 36, 26]);
   playTone(220, 0.11, 'triangle', 0.06, 0, 165);
   playTone(440, 0.16, 'sine', 0.05, 0.05);
@@ -141,14 +169,6 @@ export function fxCopy() {
   vibrate([10, 28, 14]);
   playTone(587.33, 0.09, 'sine', 0.04, 0);
   playTone(880, 0.14, 'sine', 0.04, 0.06);
-}
-
-// Subtle heartbeat reveal for private night vision
-export function fxRevealSecret() {
-  vibrate([14, 45, 22, 45, 30]);
-  playTone(110, 0.14, 'sine', 0.08, 0, 72);
-  playTone(124, 0.18, 'sine', 0.07, 0.15, 78);
-  playNoiseBurst(0.14, 900, 0.03, 0.12);
 }
 
 // Cathedral night toll when Night phase starts
@@ -186,6 +206,7 @@ export function fxElimination() {
 
 // Gentle error thud + shake haptic
 export function fxError() {
+  if (hushed) return;
   vibrate([26, 32, 26, 32, 26]);
   playTone(165, 0.1, 'triangle', 0.06, 0, 120);
   playTone(140, 0.14, 'triangle', 0.05, 0.09, 105);
