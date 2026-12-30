@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CardBack, SuitMark } from '../art/emblems';
-import { RoleFigure } from '../art/figures';
-import { ROLE_PROVERB, SUIT_OF } from '../game/lore';
-import { ROLE_DEFINITIONS, type Faction, type RoleId } from '../game/roles';
+import { RoleArt, Sprite } from '../art/sprites';
+import { ROLE_PROVERB } from '../game/lore';
+import { ROLE_DEFINITIONS, type Faction } from '../game/roles';
 import type { ClientGameView } from '../game/types';
 import { fxCardFlip } from '../lib/feedback';
-import { joinNames } from './ui';
+import { joinNames, type Tone } from './ui';
 
 const TAP_KEY = 'lupus_card_tap';
 
@@ -25,23 +24,6 @@ export function setTapToReveal(on: boolean): void {
   }
 }
 
-/** La carta del ruolo: figura doppia, segno negli angoli, nome e proverbio nella fascia. */
-export function RoleCard({ role, className = '' }: { role: RoleId; className?: string }) {
-  const suit = SUIT_OF[role];
-  return (
-    <div className={`carta carta-filetto overflow-hidden p-3 ${className}`}>
-      <SuitMark suit={suit} className="absolute top-4 left-4 w-[11%]" />
-      <SuitMark suit={suit} className="absolute right-4 bottom-4 w-[11%] rotate-180" />
-      <RoleFigure role={role} className="mx-auto block w-[74%]" />
-      <div className="relative z-10 -mx-3 border-y-[3px] border-[var(--i-nero)] bg-[var(--carta)] px-4 py-2 text-center">
-        <p className="titolo text-[2.25rem]">{ROLE_DEFINITIONS[role].name}</p>
-        <p className="text-base leading-tight text-balance text-[var(--su-carta-2)] italic">«{ROLE_PROVERB[role]}»</p>
-      </div>
-      <RoleFigure role={role} className="mx-auto block w-[74%] rotate-180" />
-    </div>
-  );
-}
-
 export function factionLine(faction: Faction | null): string {
   return faction === 'wolves' ? 'Anima nera. Stai coi Lupi.' : 'Anima bianca. Stai col villaggio.';
 }
@@ -54,25 +36,31 @@ function SecretContents({ game }: { game: ClientGameView }) {
   const showNight = game.phase !== 'ROLE_REVEAL' && game.phase !== 'NIGHT';
 
   return (
-    <div className="flex w-full max-w-sm flex-col items-center gap-3">
-      <RoleCard role={me.role} className="segreta-alzata w-[min(64vw,16rem,31dvh)]" />
-      <div className="w-full space-y-2 text-center leading-snug">
+    <div className="lettera-aperta carta w-full max-w-sm text-left">
+      <div className="grid justify-items-center text-center">
+        <span className="casella notturno grid h-[9.5rem] w-[11rem] place-items-end justify-center">
+          <RoleArt role={me.role} scale={4} />
+        </span>
+        <h2 className="titolo mt-3 text-[3rem]">{ROLE_DEFINITIONS[me.role].name}</h2>
+        <p className="mt-1 leading-tight text-balance text-[var(--su-carta-2)]">«{ROLE_PROVERB[me.role]}»</p>
+      </div>
+      <div className="mt-3 space-y-2.5 leading-tight">
         {/* Tutti hanno questa riga, anche chi ha solo dormito: la sua presenza non rivela niente. */}
         {showNight && (
-          <div className="border-y-2 border-[var(--riga)] py-2 text-xl font-semibold">
+          <div className="border-y-3 border-[var(--riga)] py-2 text-[1.5rem]">
             {last.length > 0 ? last.map((n) => <p key={n.id}>{n.message}</p>) : <p>Stanotte non hai scoperto nulla.</p>}
           </div>
         )}
-        <p>
-          <strong>{factionLine(me.faction)}</strong> {ROLE_DEFINITIONS[me.role].description}
+        <p className="flex items-center gap-3">
+          <Sprite name={me.faction === 'wolves' ? 'stendardo-lupi' : 'stendardo-villaggio'} scale={1.5} className="notturno shrink-0" />
+          <span>{factionLine(me.faction)}</span>
         </p>
+        <p>{ROLE_DEFINITIONS[me.role].description}</p>
         {me.fellowWolves.length > 0 && (
-          <p className="font-semibold">
-            Con te: {joinNames(me.fellowWolves.map((w) => `${w.name} (${ROLE_DEFINITIONS[w.role].name})`))}.
-          </p>
+          <p>Con te: {joinNames(me.fellowWolves.map((w) => `${w.name} (${ROLE_DEFINITIONS[w.role].name})`))}.</p>
         )}
         {older.map((n) => (
-          <p key={n.id} className="text-base text-[var(--su-campo-2)]">
+          <p key={n.id} className="text-[1.125rem] text-[var(--su-carta-2)]">
             Notte {n.round}: {n.message}
           </p>
         ))}
@@ -82,16 +70,18 @@ function SecretContents({ game }: { game: ClientGameView }) {
 }
 
 /**
- * Si guarda come si guarda una carta vera: alzandola quel tanto che basta. Finché
- * tieni premuto è scoperta, appena lasci torna giù. Da tastiera, con lettore di
+ * Il ruolo è una lettera sigillata, da sbirciare con la mano davanti. Finché tieni
+ * premuto è aperta, appena lasci si richiude. Da tastiera, con lettore di
  * schermo o con la preferenza "un tocco", apre e chiude come un normale bottone.
  */
 export function SecretCard({
   game,
+  tone,
   big = false,
   onPeeked,
 }: {
   game: ClientGameView;
+  tone: Tone;
   big?: boolean;
   onPeeked?: () => void;
 }) {
@@ -109,7 +99,7 @@ export function SecretCard({
 
   useEffect(() => () => clearTimeout(hintTimer.current), []);
 
-  // Se il telefono si blocca o si cambia app, la carta si copre da sola
+  // Se il telefono si blocca o si cambia app, la lettera si chiude da sola
   useEffect(() => {
     if (!open) return;
     const hide = () => setOpen(false);
@@ -153,43 +143,28 @@ export function SecretCard({
     },
   };
 
-  const instruction = isTapToReveal() ? 'Tocca per guardarla' : 'Tieni premuto per guardarla';
+  const instruction = isTapToReveal() ? 'Tocca per aprirla' : 'Tieni premuto per aprirla';
 
   return (
     <>
       {big ? (
-        <button
-          type="button"
-          data-testid="secret-card"
-          className="block touch-none select-none [-webkit-touch-callout:none]"
-          aria-expanded={Boolean(open)}
-          {...handlers}
-        >
-          <span className="mx-auto block aspect-[5/8] w-[min(58vw,15rem,30dvh)] overflow-hidden rounded-xl border-[6px] border-[var(--i-carta)]">
-            <CardBack className="h-full w-full" />
-          </span>
-          <span className="mt-4 block text-xl font-bold">{instruction}</span>
+        <button type="button" data-testid="secret-card" className="lettera-tasto" aria-expanded={Boolean(open)} {...handlers}>
+          <Sprite name="lettera" scale={8} />
+          <span className="mt-5 text-[1.625rem]">{instruction}</span>
         </button>
       ) : (
         <button
           type="button"
           data-testid="secret-card"
-          className="segreta-linguetta"
-          aria-label={`La tua carta. ${instruction}`}
+          className="lettera-tasto relative"
+          aria-label={`Il tuo ruolo. ${instruction}`}
           aria-expanded={Boolean(open)}
           {...handlers}
         >
-          <span className="segreta-dorso">
-            <CardBack className="h-[9rem] w-full" />
-          </span>
-          <span className="absolute inset-x-1.5 top-3 rounded bg-[var(--dorso)] py-0.5 text-center text-[0.9375rem] leading-tight font-bold text-[#dbe1f8]">
-            La tua carta
-          </span>
+          <Sprite name="lettera" scale={2.5} />
+          Il tuo ruolo
           {hint && (
-            <span
-              role="status"
-              className="absolute bottom-full left-0 mb-2 w-max rounded-md bg-[var(--su-campo)] px-3 py-2 text-base font-semibold text-[var(--campo)]"
-            >
+            <span role="status" className="finestra absolute bottom-full left-0 mb-2 w-max text-[1.25rem]">
               Tieni premuto
             </span>
           )}
@@ -198,14 +173,15 @@ export function SecretCard({
 
       {open && (
         <div
-          className="segreta-velo"
+          className="lettera-velo"
+          data-tone={tone}
           role="status"
           data-testid="secret-open"
           style={open === 'hold' ? { pointerEvents: 'none' } : undefined}
           onClick={() => setOpen(false)}
         >
           <SecretContents game={game} />
-          {open === 'toggle' && <p className="mt-4 font-semibold underline underline-offset-4">Tocca per coprirla</p>}
+          {open === 'toggle' && <p className="oro mt-4">Tocca per chiuderla</p>}
         </div>
       )}
     </>

@@ -1,9 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { RoleFigure } from '../art/figures';
-import { SuitMark } from '../art/emblems';
-import { PROVERB } from '../game/lore';
-import { fxCardFlip, fxError, fxTap } from '../lib/feedback';
+import { Ic, Sprite } from '../art/sprites';
+import { fxError, fxTap } from '../lib/feedback';
 import { Button } from './ui';
 
 interface HomeViewProps {
@@ -25,46 +22,6 @@ function rememberedName(): string {
   } catch {
     return '';
   }
-}
-
-/** La carta di copertina: un contadino, finché non la giri. */
-function CoverCard() {
-  const [turned, setTurned] = useState(false);
-  const [touched, setTouched] = useState(false);
-
-  // Un solo giro spontaneo, per far capire che la carta ha due versi
-  useEffect(() => {
-    if (touched) return;
-    const t = window.setTimeout(() => setTurned(true), 1500);
-    return () => clearTimeout(t);
-  }, [touched]);
-
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        fxCardFlip();
-        setTouched(true);
-        setTurned((v) => !v);
-      }}
-      aria-label="Gira la carta: da un verso è un contadino, dall'altro un lupo"
-      className="girevole carta carta-filetto mx-auto block w-[min(56vw,17rem,calc(46dvh-11rem))] overflow-hidden p-3 lg:w-[min(24rem,48dvh)]"
-      style={{ transform: `rotate(${turned ? 177 : -3}deg)` }}
-    >
-      <SuitMark suit="forche" className="absolute top-4 left-4 w-[11%]" />
-      <SuitMark suit="zanne" className="absolute right-4 bottom-4 w-[11%] rotate-180" />
-      <RoleFigure role="contadino" className="mx-auto block w-[76%]" />
-      <span className="relative z-10 -mx-3 block border-y-[3px] border-[var(--i-nero)] bg-[var(--i-giallo)] px-3 py-1.5 text-center text-[clamp(0.875rem,2.2dvh,1.25rem)] leading-tight font-semibold text-balance italic">
-        <span
-          className="block"
-          style={{ transform: `rotate(${turned ? 180 : 0}deg)`, transition: 'transform 1ms 450ms' }}
-        >
-          {PROVERB.home}
-        </span>
-      </span>
-      <RoleFigure role="lupo_mannaro" className="mx-auto block w-[76%] rotate-180" />
-    </button>
-  );
 }
 
 export function HomeView({
@@ -132,21 +89,24 @@ export function HomeView({
   if (mode !== 'menu') {
     const invited = Boolean(initialRoomCode) && mode === 'join';
     return (
-      <main className="schermata pb-6">
+      <main className="schermata pt-3 pb-6">
         <button type="button" onClick={() => go('menu')} className="bottone-testo self-start no-underline">
-          <ArrowLeft className="size-5" strokeWidth={2.6} />
+          <Ic name="back" />
           Indietro
         </button>
-        <h1 className="titolo mt-4 text-[3.25rem]">
-          {mode === 'create' ? 'Apri un tavolo' : invited ? 'Ti aspettano al tavolo' : 'Siediti al tavolo'}
-        </h1>
+        <div className="mt-3 flex items-end justify-between gap-4">
+          <h1 className="titolo oro rilievo text-[3.5rem]">
+            {mode === 'create' ? 'Nuova partita' : invited ? 'Il villaggio ti aspetta' : 'Entra nel villaggio'}
+          </h1>
+          <Sprite name={mode === 'create' ? 'libro' : 'stendardo-giglio'} scale={3} className="shrink-0" />
+        </div>
 
-        <form onSubmit={submit} noValidate className="mt-6">
-          <div key={shake} className={`carta grid gap-5 p-5 ${shake > 0 && error ? 'trema' : ''}`}>
+        <form onSubmit={submit} noValidate className="mt-5">
+          <div key={shake} className={`finestra grid gap-4 ${shake > 0 && error ? 'trema' : ''}`}>
             {mode === 'join' && (
               <div>
-                <label htmlFor="join-code" className="mb-1.5 block font-bold">
-                  Codice del tavolo
+                <label htmlFor="join-code" className="mb-1.5 block">
+                  Codice della partita
                 </label>
                 <input
                   id="join-code"
@@ -164,8 +124,8 @@ export function HomeView({
               </div>
             )}
             <div>
-              <label htmlFor="player-name" className="mb-1.5 block font-bold">
-                Come ti chiamano al tavolo?
+              <label htmlFor="player-name" className="mb-1.5 block">
+                Come ti chiami?
               </label>
               <input
                 id="player-name"
@@ -179,12 +139,12 @@ export function HomeView({
                 onChange={(e) => setPlayerName(e.target.value)}
               />
             </div>
-            <p id="form-error" role="alert" className="font-semibold text-[#a81f11] empty:hidden">
+            <p id="form-error" role="alert" className="text-[#ff9d84] empty:hidden">
               {error}
             </p>
           </div>
-          <Button type="submit" disabled={loading} className="mt-5 w-full">
-            {loading ? 'Un momento…' : mode === 'create' ? 'Apri il tavolo' : 'Siediti'}
+          <Button type="submit" disabled={loading} className="mt-4 w-full">
+            {loading ? 'Un momento…' : mode === 'create' ? 'Crea il villaggio' : 'Entra'}
           </Button>
         </form>
       </main>
@@ -192,30 +152,30 @@ export function HomeView({
   }
 
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-[30rem] grid-rows-[auto_1fr_auto] gap-y-5 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:max-w-5xl lg:grid-cols-[1fr_auto] lg:grid-rows-[1fr_1fr] lg:gap-x-20 lg:py-10">
-      <div className="lg:self-end">
-        <h1 className="titolo text-[clamp(3.25rem,min(21vw,10.5dvh),6rem)] leading-[0.8] lg:text-[8.5rem]">
-          Lupus
-          <br />
-          in Fabula
-        </h1>
-        <p className="mt-3 max-w-[24rem] text-balance text-[var(--su-campo-2)] lg:mt-6 lg:text-2xl">
-          Dal vivo, da 4 a 15 persone. Senza carte e senza narratore.
-        </p>
+    <main className="mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col justify-center gap-6 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-center lg:max-w-[38rem]">
+      <h1 className="titolo oro rilievo text-[clamp(4rem,min(22vw,13dvh),7.5rem)] leading-[0.72]">
+        Lupus
+        <br />
+        in Fabula
+      </h1>
+      <div>
+        <div className="finestra -mx-1 !p-0">
+          <span className="block h-[min(48vw,30dvh,18rem)] overflow-hidden">
+            <Sprite name="scena-lupo" className="!h-full !w-full object-cover object-[60%_50%]" />
+          </span>
+        </div>
+        <p className="mt-3 text-balance">Dal vivo, da 4 a 15 persone. Senza carte e senza narratore.</p>
       </div>
-      <div className="self-center lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <CoverCard />
-      </div>
-      <div className="grid content-start gap-3 lg:max-w-sm">
+      <div className="mx-auto grid w-full max-w-sm gap-2.5">
         <Button data-start="true" onClick={() => go('create')}>
-          Crea una partita
+          Nuova partita
         </Button>
         <button type="button" className="bottone-vuoto" onClick={() => go('join')}>
           Entra con un codice
         </button>
         <button
           type="button"
-          className="bottone-testo justify-self-center lg:justify-self-start"
+          className="bottone-testo justify-self-center"
           onClick={() => {
             fxTap();
             onOpenRules();

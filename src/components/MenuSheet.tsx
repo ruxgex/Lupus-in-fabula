@@ -2,19 +2,19 @@ import React, { useState } from 'react';
 import type { ClientGameView } from '../game/types';
 import { fxTap, isHapticsEnabled, isSoundEnabled, setHapticsEnabled, setSoundEnabled } from '../lib/feedback';
 import { isTapToReveal, setTapToReveal } from './SecretCard';
-import { Sheet, type Tone } from './ui';
+import { Sheet } from './ui';
 
 function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-14 items-center justify-between gap-4 border-b-2 border-[var(--riga)] py-2">
+    <label className="flex min-h-14 items-center justify-between gap-4 border-b-3 border-[var(--riga)] py-2">
       <span className="leading-tight">
-        <strong className="block text-xl">{label}</strong>
+        <strong className="block text-[1.375rem]">{label}</strong>
         {hint && <span className="text-[var(--su-campo-2)]">{hint}</span>}
       </span>
       <input
         type="checkbox"
         role="switch"
-        className="size-7 shrink-0 accent-[var(--bottone)]"
+        className="interruttore"
         checked={on}
         onChange={(e) => onChange(e.target.checked)}
       />
@@ -30,14 +30,12 @@ const SKIP_LABEL: Partial<Record<ClientGameView['phase'], string>> = {
 
 export function MenuSheet({
   game,
-  tone,
   onOpenRules,
   onAdvance,
   onLeave,
   onClose,
 }: {
   game: ClientGameView;
-  tone: Tone;
   onOpenRules: () => void;
   onAdvance: () => void;
   onLeave: () => void;
@@ -53,7 +51,7 @@ export function MenuSheet({
 
   if (leaving) {
     return (
-      <Sheet title="Lasci il tavolo?" tone={tone} onClose={onClose}>
+      <Sheet title="Lasci la partita?" onClose={onClose}>
         <p className="mb-5">
           {!playing
             ? 'Potrai rientrare col codice finché la partita non comincia.'
@@ -61,12 +59,12 @@ export function MenuSheet({
               ? 'Conduci tu: se esci, gli altri non possono più andare avanti. E a partita iniziata non si rientra.'
               : 'A partita iniziata non si rientra, e gli altri dovranno giocare senza di te.'}
         </p>
-        <div className="grid gap-3">
+        <div className="grid gap-2">
           <button type="button" className="bottone-vuoto" onClick={onClose}>
             Resto
           </button>
           <button type="button" className="bottone-testo justify-center" onClick={onLeave}>
-            Sì, lascio il tavolo
+            Sì, lascio la partita
           </button>
         </div>
       </Sheet>
@@ -74,8 +72,11 @@ export function MenuSheet({
   }
 
   return (
-    <Sheet title={`Tavolo ${game.roomCode}`} tone={tone} onClose={onClose}>
-      <div className="grid gap-3">
+    <Sheet title="Menu" onClose={onClose}>
+      <p className="mb-3 text-[var(--su-campo-2)]">
+        Codice della partita: <span className="text-[1.625rem] tracking-[0.04em] text-[var(--crema)]">{game.roomCode}</span>
+      </p>
+      <div className="grid gap-2">
         <button type="button" className="bottone-vuoto" onClick={onOpenRules}>
           Come si gioca
         </button>
@@ -113,7 +114,7 @@ export function MenuSheet({
           }}
         />
         <Toggle
-          label="Gira la carta con un tocco"
+          label="Apri la lettera con un tocco"
           hint="Se tenere premuto ti è scomodo"
           on={tap}
           onChange={(on) => {
@@ -123,7 +124,7 @@ export function MenuSheet({
         />
       </div>
       <button type="button" className="bottone-testo mt-3" onClick={() => setLeaving(true)}>
-        Lascia il tavolo
+        Lascia la partita
       </button>
     </Sheet>
   );

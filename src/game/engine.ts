@@ -91,7 +91,7 @@ export function startMatch(room: GameRoom, rng: () => number = Math.random): { o
   const deck = getActiveDeck(room);
   const hasDarkRole = deck.some((r) => ROLE_DEFINITIONS[r].faction === 'wolves');
   if (!hasDarkRole) {
-    return { ok: false, error: 'Inserisci almeno un Lupo Mannaro o un ruolo dei Lupi nel mazzo.' };
+    return { ok: false, error: 'Inserisci almeno un Lupo Mannaro o un ruolo dei Lupi tra i personaggi.' };
   }
 
   const shuffled = shuffleArray(deck.slice(0, room.players.length), rng);

@@ -12,8 +12,8 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource-variable/grenze-gotisch": "^6.0.2",
-    "@fontsource/grenze": "^6.0.2",
+    "@fontsource/jacquard-12": "^6.0.1",
+    "@fontsource/jersey-15": "^6.0.1",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/qrcode": "^1.5.6",

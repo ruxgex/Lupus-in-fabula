@@ -1,93 +1,53 @@
 @import "tailwindcss";
-@import "@fontsource-variable/grenze-gotisch";
-@import "@fontsource/grenze/400.css";
-@import "@fontsource/grenze/400-italic.css";
-@import "@fontsource/grenze/600.css";
-@import "@fontsource/grenze/700.css";
+@import "@fontsource/jacquard-12/400.css";
+@import "@fontsource/jersey-15/400.css";
 
 /*
- * UN MAZZO DI CARTE
+ * UN RPG DA CONSOLE PORTATILE, 2001
  *
- * Tutto lo schermo è un campo d'inchiostro piatto, e il campo dice in che momento
- * siamo: verde = tavolo, blu = notte, oro = giorno, rosso = rogo. Attorno al tavolo
- * i telefoni cambiano colore insieme. Sul campo stanno solo carte.
- *
- * - Niente sfumature, pergamene, smussi: la stampa ha quattro inchiostri.
- * - Il bottone pieno è uno solo per schermata: è "tocca a te".
- * - Di notte le figure si ristampano in due blu: nessun colore dice al vicino chi sei.
+ * In alto la scena, sotto la finestra di dialogo: è lei il narratore che al tavolo manca.
+ * - Un pixel è sempre 3px (2 per i segni piccoli). Niente curve, sfumature o trasparenze morbide:
+ *   le ombre sono dure e le animazioni vanno a scatti.
+ * - Finestre blu = il gioco ti parla. Carta = cose scritte (lettera, conteggio dei voti).
+ * - Il bottone rosso è uno solo per schermata: tocca a te.
  */
 :root {
-  --font-titolo: 'Grenze Gotisch Variable', 'Grenze', Georgia, serif;
-  --font-testo: 'Grenze', Georgia, serif;
+  --font-titolo: 'Jacquard 12', Georgia, serif;
+  --font-testo: 'Jersey 15', 'Trebuchet MS', sans-serif;
 
-  --i-oro: #f4b322;
-  --dorso: #1a2860;
-  --dorso-segno: #40519a;
-  --scatto: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --contorno: #14111f;
+  --crema: #f8e6c0;
+  --oro: #ffc96b;
+  --blu: #26284a;
 }
 
 [data-tone] {
-  --i-carta: #fbfaf5;
-  --i-nero: #17131a;
-  --i-rosso: #d2301f;
-  --i-giallo: #f4b322;
-  --i-blu: #2b51a3;
-  --i-verde: #1b7a57;
-
-  --carta: #fbfaf5;
-  --su-carta: #17131a;
-  --su-carta-2: #5a5160;
-  --bottone: #f4b322;
-  --su-bottone: #17131a;
-  --bordo-bottone: #17131a;
-  --scelta: #f4b322;
-
-  background-color: var(--campo);
+  --su-campo: var(--crema);
+  --su-campo-2: #c9bfd6;
+  --su-carta: #33202a;
+  --su-carta-2: #6f4a3c;
+  background: var(--campo) url('./assets/pixel/ui-fondo.png') center top / 72px 48px;
   color: var(--su-campo);
 }
 
 [data-tone='tavolo'] {
-  --campo: #0e4a3a;
-  --su-campo: #fbfaf5;
-  --su-campo-2: #bcd6ca;
-  --riga: #3a7462;
+  --campo: #2f2942;
+  --riga: #5a5174;
 }
-
 [data-tone='notte'] {
-  --campo: #121b3e;
-  --su-campo: #dbe1f8;
-  --su-campo-2: #a0abd9;
-  --riga: #37457f;
-  --carta: #1d2a5c;
-  --su-carta: #dbe1f8;
-  --su-carta-2: #a0abd9;
-  --bordo-bottone: #0a1030;
-  --bottone: #d79c1b;
-  --scelta: #d79c1b;
-
-  --i-carta: #8f9ccf;
-  --i-nero: #0d1433;
-  --i-rosso: #3d4b8c;
-  --i-giallo: #5c6bb0;
-  --i-blu: #27356f;
-  --i-verde: #334283;
+  --campo: #191d3d;
+  --su-campo-2: #aeb6dc;
+  --riga: #3d4678;
 }
-
 [data-tone='giorno'] {
-  --campo: #f4b322;
-  --su-campo: #17131a;
-  --su-campo-2: #4d3407;
-  --riga: #b97f0c;
-  --bottone: #17131a;
-  --su-bottone: #f9c754;
-  --scelta: #d2301f;
+  --campo: #35452c;
+  --su-campo-2: #cfd9b0;
+  --riga: #66794a;
 }
-
 [data-tone='rogo'] {
-  --campo: #b52715;
-  --su-campo: #fffaf3;
-  --su-campo-2: #ffd8cd;
-  --riga: #d96a58;
+  --campo: #40161f;
+  --su-campo-2: #e8b7a0;
+  --riga: #83363a;
 }
 
 @layer base {
@@ -99,16 +59,21 @@
     margin: 0;
     min-height: 100dvh;
     font-family: var(--font-testo);
-    font-size: 1.1875rem;
-    line-height: 1.35;
+    font-size: 1.3125rem;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    font-synthesis: none;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color 300ms linear;
   }
 
   h1,
   h2,
-  h3 {
-    text-wrap: balance;
+  h3,
+  h4,
+  h5,
+  strong,
+  b {
+    font-weight: 400;
   }
 
   button,
@@ -121,21 +86,36 @@
   }
 
   :focus-visible {
-    outline: 3px solid currentColor;
+    outline: 3px solid var(--oro);
     outline-offset: 3px;
   }
 }
 
 @layer components {
+  .px {
+    display: block;
+    height: auto;
+    max-width: none;
+    image-rendering: pixelated;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
   .titolo {
     font-family: var(--font-titolo);
-    font-weight: 750;
-    line-height: 0.92;
-    letter-spacing: -0.005em;
+    line-height: 0.85;
+  }
+
+  .oro {
+    color: var(--oro);
+  }
+
+  .rilievo {
+    text-shadow: 3px 0 var(--contorno), -3px 0 var(--contorno), 0 3px var(--contorno), 0 -3px var(--contorno),
+      3px 3px var(--contorno), -3px 3px var(--contorno), 3px -3px var(--contorno), -3px -3px var(--contorno), 0 6px var(--contorno);
   }
 
   .proverbio {
-    font-style: italic;
     color: var(--su-campo-2);
     text-wrap: balance;
   }
@@ -148,166 +128,193 @@
     margin-inline: auto;
     display: flex;
     flex-direction: column;
-    padding: max(1rem, env(safe-area-inset-top)) 1.125rem 0;
+    padding: 0 1rem;
+  }
+
+  .scena {
+    position: relative;
+    flex: none;
+    margin-inline: -1rem;
+    height: clamp(8.25rem, 25dvh, 13.5rem);
+    overflow: hidden;
+    background: var(--contorno);
+    border-bottom: 3px solid var(--contorno);
+    box-shadow: 0 3px 0 #e3a044, 0 6px 0 var(--contorno);
+  }
+
+  .lobby-scena .scena-fondo {
+    object-position: 50% 62%;
+  }
+
+  .scena-fondo {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 70%;
+  }
+
+  .scena-testa {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem 0 1rem;
   }
 
   .banco {
     position: sticky;
     bottom: 0;
     z-index: 10;
-    margin: auto -1.125rem 0;
-    padding: 0.75rem 1.125rem max(1rem, env(safe-area-inset-bottom));
+    margin: auto -1rem 0;
+    padding: 0.875rem 1rem max(0.875rem, env(safe-area-inset-bottom));
     display: flex;
-    align-items: flex-end;
-    gap: 0.875rem;
-    background: var(--campo);
-    border-top: 2px solid var(--riga);
-  }
-
-  /* ---- Bottoni: il colore è stampato un filo fuori registro, e premendo va a registro ---- */
-  .bottone {
-    position: relative;
-    isolation: isolate;
-    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    min-height: 3.5rem;
-    padding: 0.5rem 1.25rem;
-    font-size: 1.3125rem;
-    font-weight: 700;
-    line-height: 1.1;
-    text-align: center;
-    color: var(--su-bottone);
+    gap: 0.875rem;
+    background: var(--blu);
+    box-shadow: 0 -3px 0 var(--contorno), 0 -6px 0 #e3a044, 0 -9px 0 var(--contorno);
   }
 
-  .bottone::before,
-  .bottone::after {
-    content: '';
+  /* ---- Finestre ---- */
+  .finestra,
+  .carta {
+    border: 18px solid transparent;
+    border-image: url('./assets/pixel/ui-finestra.png') 36 fill / 18px stretch;
+    color: var(--crema);
+  }
+
+  .finestra {
+    --su-campo-2: #b9bfe2;
+    --riga: #474c80;
+  }
+
+  .carta {
+    border-image-source: url('./assets/pixel/ui-carta.png');
+    color: var(--su-carta);
+    --su-campo-2: var(--su-carta-2);
+    --riga: #cda676;
+  }
+
+  .dialogo {
+    position: relative;
+    z-index: 2;
+    margin: -1.75rem -0.375rem 0;
+    min-height: 7.25rem;
+    padding: 0.125rem 0.25rem;
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+
+  .avanti {
     position: absolute;
-    inset: 0;
-    border-radius: 7px;
-    z-index: -1;
+    right: 0;
+    bottom: -0.375rem;
+    width: 15px;
+    height: 9px;
+    background: var(--oro);
+    clip-path: polygon(0 0, 100% 0, 100% 33%, 80% 33%, 80% 66%, 60% 66%, 60% 100%, 40% 100%, 40% 66%, 20% 66%, 20% 33%, 0 33%);
+    animation: su-giu 800ms steps(2, jump-none) infinite alternate;
   }
 
-  .bottone::before {
-    background: var(--bottone);
-    transform: translate(2.5px, 2.5px);
-    transition: transform 110ms var(--scatto);
-  }
-
-  .bottone::after {
-    border: 2.5px solid var(--bordo-bottone);
-  }
-
-  .bottone:active:not(:disabled)::before {
-    transform: none;
-  }
-
-  .bottone:disabled {
-    color: var(--su-campo-2);
-  }
-
-  .bottone:disabled::before {
-    background: transparent;
-  }
-
-  .bottone:disabled::after {
-    border: 2px dashed var(--riga);
-  }
-
+  /* ---- Bottoni ---- */
+  .bottone,
   .bottone-vuoto {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    min-height: 3.25rem;
-    padding: 0.5rem 1.125rem;
-    border: 2px solid currentColor;
-    border-radius: 7px;
-    font-size: 1.1875rem;
-    font-weight: 600;
-    line-height: 1.1;
+    gap: 0.625rem;
+    min-height: 3.75rem;
+    padding: 0 0.25rem;
+    border: 18px solid transparent;
+    border-block-width: 15px;
+    border-image: url('./assets/pixel/ui-bottone.png') 36 fill / 18px stretch;
+    font-size: 1.5rem;
+    line-height: 1;
+    text-align: center;
+    color: #fff3d6;
+    text-shadow: 0 2px 0 rgb(20 17 31 / 0.65);
+  }
+
+  .bottone-vuoto {
+    min-height: 3.5rem;
+    border-width: 12px;
+    border-image: url('./assets/pixel/ui-bottone2.png') 24 fill / 12px stretch;
+    font-size: 1.375rem;
+  }
+
+  .bottone:active:not(:disabled) {
+    border-image-source: url('./assets/pixel/ui-bottone-giu.png');
+    padding-top: 3px;
+  }
+
+  .bottone-vuoto:active:not(:disabled) {
+    border-image-source: url('./assets/pixel/ui-bottone2-giu.png');
+    padding-top: 3px;
+  }
+
+  .bottone:disabled {
+    border-image-source: url('./assets/pixel/ui-bottone-spento.png');
+    color: #b9bad0;
+  }
+
+  .bottone-vuoto:disabled {
+    opacity: 0.4;
+  }
+
+  .bottone-quadro {
+    width: 2.875rem;
+    min-height: 2.875rem;
+    border-width: 9px;
+    border-image-width: 12px;
+    padding: 0;
+    flex: none;
   }
 
   .bottone-testo {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.5rem;
     min-height: 2.75rem;
-    font-weight: 600;
+    color: var(--oro);
+    text-align: left;
     text-decoration: underline;
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 0.22em;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
   }
 
-  .bottone-vuoto:active,
-  .bottone-testo:active {
-    opacity: 0.7;
+  .carta .bottone-testo {
+    color: #8a2f2c;
   }
 
-  /* ---- Carte ---- */
-  .carta {
-    position: relative;
-    background: var(--carta);
-    color: var(--su-carta);
-    border-radius: 12px;
-  }
-
-  /* il filetto stampato dentro il margine, come sulle carte vere */
-  .carta-filetto::after {
-    content: '';
-    position: absolute;
-    inset: 7px;
-    border: 1.5px solid var(--i-nero);
-    border-radius: 6px;
-    pointer-events: none;
-  }
-
-  .gira {
-    perspective: 900px;
-  }
-
-  .gira-dentro {
-    position: relative;
-    height: 100%;
-    transform-style: preserve-3d;
-    transition: transform 620ms var(--scatto);
-  }
-
-  .gira-dentro[data-coperta='true'] {
-    transform: rotateY(180deg);
-  }
-
-  .gira-faccia {
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-  }
-
-  .gira-dorso {
-    position: absolute;
-    inset: 0;
-    transform: rotateY(180deg);
-    overflow: hidden;
-    border-radius: inherit;
-  }
-
-  /* ---- Un posto al tavolo ---- */
+  /* ---- Giocatori ---- */
   .posti {
+    --volto: 3;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.625rem;
+    gap: 0.75rem 0.5rem;
+  }
+
+  /* villaggio affollato (o telefono stretto): stemmi più piccoli, per tenere tutti sotto gli occhi */
+  .posti:has(> :nth-child(11)) {
+    --volto: 2;
+  }
+
+  .posti:has(> :nth-child(11)) .posto-nome {
+    font-size: 1.125rem;
+  }
+
+  @media (max-width: 22rem) {
+    .posti {
+      --volto: 2;
+    }
   }
 
   .posto {
     position: relative;
     display: block;
-    border-radius: 9px;
-    transition: transform 160ms var(--scatto);
-  }
-
-  .posto .gira-dentro {
-    border-radius: 9px;
   }
 
   .posto-faccia {
@@ -315,38 +322,46 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 0.375rem 0.25rem 0.375rem;
-    border-radius: 9px;
-    background: var(--carta);
-    color: var(--su-carta);
+    border: 9px solid transparent;
+    border-image: url('./assets/pixel/ui-posto.png') 24 fill / 12px stretch;
+    padding: 0.125rem 0 0;
     text-align: center;
+    color: var(--crema);
   }
 
   .posto-volto {
-    width: 100%;
-    height: 5.5rem;
-  }
-
-  /* tavolo affollato: volti più piccoli, per tenere tutti sotto gli occhi */
-  .posti:has(> :nth-child(11)) .posto-volto {
-    height: 4rem;
+    display: grid;
+    place-items: end center;
+    height: calc(31px * var(--volto));
+    margin-bottom: 0.25rem;
   }
 
   .posto-nome {
-    font-weight: 700;
-    font-size: 1.0625rem;
-    line-height: 1.05;
+    font-size: 1.25rem;
+    line-height: 1;
     hyphens: auto;
     overflow-wrap: anywhere;
     text-wrap: balance;
   }
 
-  /* la riga c'è sempre, anche vuota: le carte non cambiano altezza quando arriva una nota */
+  /* la riga c'è sempre, anche vuota: le caselle non cambiano altezza quando arriva una nota */
   .posto-nota {
-    min-height: 1.1em;
-    font-size: 0.9375rem;
-    line-height: 1.1;
-    color: var(--su-carta-2);
+    min-height: 1em;
+    font-size: 1.0625rem;
+    line-height: 1;
+    color: #aeb3d6;
+  }
+
+  .posto-morto .posto-nome {
+    color: #aeb3d6;
+  }
+
+  .posto-emote {
+    position: absolute;
+    top: -12px;
+    right: -6px;
+    animation: salta 240ms steps(3) both;
+    pointer-events: none;
   }
 
   .posto input {
@@ -356,152 +371,187 @@
     cursor: pointer;
   }
 
-  .posto:has(input:checked) {
-    transform: translateY(-5px);
-  }
-
   .posto:has(input:checked) .posto-faccia {
-    box-shadow: 0 0 0 4px var(--scelta);
+    border-image-source: url('./assets/pixel/ui-posto-scelto.png');
   }
 
   .posto:has(input:focus-visible) {
-    outline: 3px solid var(--su-campo);
-    outline-offset: 6px;
+    outline: 3px solid var(--oro);
+    outline-offset: 3px;
   }
 
   .posto:has(input:disabled) {
-    opacity: 0.45;
+    opacity: 0.5;
   }
 
-  .posto-segno {
+  .posto-manina {
+    display: none;
     position: absolute;
-    top: -9px;
-    right: -5px;
-    width: 1.875rem;
-    height: 1.875rem;
-    border-radius: 99px;
-    display: grid;
-    place-items: center;
-    background: var(--scelta);
-    color: var(--su-bottone);
-    opacity: 0;
-    transform: scale(0.4);
-    transition: transform 180ms var(--scatto), opacity 100ms linear;
+    top: 38%;
+    left: -12px;
+    animation: punta 500ms steps(2, jump-none) infinite alternate;
     pointer-events: none;
   }
 
-  .posto:has(input:checked) .posto-segno {
-    opacity: 1;
-    transform: none;
+  .posto:has(input:checked) .posto-manina {
+    display: block;
   }
 
-  /* ---- La carta segreta nel banco ---- */
-  .segreta-linguetta {
-    position: relative;
+  .casella {
+    border: 9px solid transparent;
+    border-image: url('./assets/pixel/ui-posto.png') 24 fill / 12px stretch;
+  }
+
+  /* di notte i colori si spengono: da un metro ogni telefono è uguale agli altri */
+  [data-tone='notte'] .posti .px,
+  [data-tone='notte'] .notturno {
+    filter: saturate(0.45) brightness(0.85);
+  }
+
+  /* ---- La lettera ---- */
+  .lettera-tasto {
     flex: none;
-    width: 5.25rem;
-    height: 4.25rem;
-    margin-bottom: calc(-1 * max(1rem, env(safe-area-inset-bottom)));
-    padding: 0;
+    display: grid;
+    justify-items: center;
+    gap: 0.125rem;
+    min-width: 4.5rem;
+    font-size: 1.0625rem;
+    line-height: 1;
+    color: var(--crema);
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
 
-  .segreta-dorso {
-    position: absolute;
-    inset: 0 0 -0.5rem;
-    overflow: hidden;
-    border-radius: 9px 9px 0 0;
-    border: 3px solid var(--i-carta);
-    border-bottom: 0;
-    transform-origin: 20% 100%;
-    transition: transform 200ms var(--scatto);
+  .lettera-tasto:active .px {
+    transform: translateY(-3px);
   }
 
-  .segreta-linguetta:active .segreta-dorso {
-    transform: translateY(-8px) rotate(-3deg);
-  }
-
-  .segreta-velo {
+  .lettera-velo {
     position: fixed;
     inset: 0;
     z-index: 40;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: max(1rem, env(safe-area-inset-top)) 1.25rem 6rem;
+    padding: max(1rem, env(safe-area-inset-top)) 0.875rem 6rem;
     overflow-y: auto;
-    background: var(--campo);
-    color: var(--su-campo);
     user-select: none;
     -webkit-user-select: none;
   }
 
-  .segreta-alzata {
-    animation: alza 220ms var(--scatto);
+  .lettera-aperta {
+    animation: apri 200ms steps(4) both;
   }
 
-  /* ---- Finestre ---- */
+  /* ---- Fogli (menu, regole, conferme) ---- */
   .foglio {
-    width: 100%;
+    width: calc(100% - 1rem);
     max-width: 30rem;
-    max-height: 92dvh;
-    margin: auto auto 0;
-    padding: 1.25rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
-    border-radius: 16px 16px 0 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .foglio::backdrop {
-    background: rgb(8 8 18 / 0.72);
+    max-height: calc(100dvh - 1rem);
+    margin: auto auto max(0.5rem, env(safe-area-inset-bottom));
+    background: none;
+    overflow: hidden;
+    padding: 0;
   }
 
   .foglio[open] {
-    animation: sali 240ms var(--scatto);
+    display: flex;
+    animation: apri 160ms steps(4) both;
+  }
+
+  .foglio > .finestra {
+    width: 100%;
+    max-height: inherit;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #e3a044 transparent;
+  }
+
+  .foglio::backdrop {
+    background: rgb(12 10 22 / 0.78);
   }
 
   .foglio-intero {
     max-width: 62rem;
-    height: 100dvh;
-    max-height: none;
+    height: calc(100dvh - 1rem);
     margin: auto;
-    border-radius: 0;
   }
 
   @media (min-width: 40rem) {
-    .foglio:not(.foglio-intero) {
+    .foglio {
       margin: auto;
-      border-radius: 16px;
     }
   }
 
   .campo-testo {
     width: 100%;
-    min-height: 3.75rem;
-    padding: 0.25rem 1rem;
-    border: 2.5px solid var(--su-carta);
-    border-radius: 7px;
-    background: #fff;
-    color: #17131a;
-    font-size: 1.5rem;
-    font-weight: 600;
-  }
-
-  .campo-testo::placeholder {
-    color: #7b7380;
-    font-weight: 400;
+    min-height: 3.5rem;
+    padding: 0 0.75rem;
+    background: #fff6e0;
+    color: #26182a;
+    border: 3px solid var(--contorno);
+    border-radius: 0;
+    box-shadow: inset 0 3px 0 #d8bd92;
+    font-size: 1.75rem;
   }
 
   .campo-testo:focus {
-    outline: 4px solid var(--i-oro);
+    outline: 3px solid var(--oro);
     outline-offset: 0;
   }
 
+  .interruttore {
+    appearance: none;
+    flex: none;
+    margin-right: 3px;
+    width: 54px;
+    height: 30px;
+    background: #171830;
+    border: 3px solid var(--contorno);
+    box-shadow: 0 0 0 3px #8a8eac;
+    cursor: pointer;
+  }
+
+  .interruttore::before {
+    content: '';
+    display: block;
+    width: 21px;
+    height: 24px;
+    background: #8a8eac;
+    box-shadow: inset 0 -6px 0 #5b5f82;
+  }
+
+  .interruttore:checked {
+    background: #54743e;
+    box-shadow: 0 0 0 3px var(--oro);
+  }
+
+  .interruttore:checked::before {
+    margin-left: 27px;
+    background: var(--crema);
+    box-shadow: inset 0 -6px 0 #cda676;
+  }
+
+  .pallino {
+    appearance: none;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    background: #171830;
+    border: 3px solid var(--contorno);
+    box-shadow: 0 0 0 3px #8a8eac;
+    cursor: pointer;
+  }
+
+  .pallino:checked {
+    box-shadow: 0 0 0 3px var(--oro), inset 0 0 0 3px #171830;
+    background: var(--oro);
+  }
+
   /* ---- Il cambio di fase ---- */
-  .giro {
+  .stacco {
     position: fixed;
     inset: 0;
     z-index: 60;
@@ -509,44 +559,34 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1.75rem;
-    padding: 1.5rem;
+    gap: 1.5rem;
+    background: #0d0b16;
+    color: var(--crema);
     text-align: center;
-    animation: esci 260ms linear 1950ms forwards;
+    animation: esci 300ms steps(4) 2150ms forwards;
   }
 
-  .giro .gira {
-    width: min(58vw, 15rem, 38dvh);
-    aspect-ratio: 5 / 7.4;
+  .stacco-scena {
+    width: 100%;
+    max-width: 40rem;
+    animation: compari 480ms steps(5) 80ms both;
   }
 
-  .giro .gira-dentro {
-    animation: gira-carta 760ms var(--scatto) 160ms both;
+  .stacco-testo {
+    padding-inline: 1.25rem;
+    animation: compari 300ms steps(4) 520ms both;
   }
 
-  .giro-testo {
-    animation: compari 260ms linear 560ms both;
-  }
-
-  .occhio-sveglio {
-    animation: battito 7s linear infinite;
+  .fiamma {
+    animation: fiamma 640ms steps(1) infinite;
   }
 
   .trema {
-    animation: trema 300ms ease-out;
+    animation: trema 280ms steps(4);
   }
 
-  .girevole {
-    transition: transform 900ms cubic-bezier(0.5, 0, 0.15, 1);
-  }
-}
-
-@keyframes gira-carta {
-  from {
-    transform: translateY(12vh) rotateY(180deg) rotateZ(-6deg);
-  }
-  to {
-    transform: none;
+  .colpo {
+    animation: trema 280ms steps(4), lampo 280ms steps(3);
   }
 }
 
@@ -563,27 +603,52 @@
   }
 }
 
-@keyframes alza {
+@keyframes apri {
   from {
-    transform: translateY(45vh) rotate(-7deg);
+    transform: scaleY(0.08);
   }
 }
 
-@keyframes sali {
+@keyframes salta {
   from {
-    transform: translateY(3rem);
+    transform: translateY(9px);
     opacity: 0;
   }
 }
 
-@keyframes battito {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
+@keyframes su-giu {
+  to {
+    transform: translateY(3px);
   }
-  96% {
-    transform: scaleY(0.05);
+}
+
+@keyframes punta {
+  to {
+    transform: translateX(-6px);
+  }
+}
+
+/* fuoco a due pose: basta specchiarlo */
+@keyframes fiamma {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: scaleX(-1);
+  }
+  50% {
+    transform: none;
+    filter: brightness(1.12);
+  }
+  75% {
+    transform: scaleX(-1);
+    filter: brightness(1.06);
+  }
+}
+
+@keyframes lampo {
+  from {
+    filter: brightness(3);
   }
 }
 
@@ -592,7 +657,7 @@
     transform: translateX(-6px);
   }
   50% {
-    transform: translateX(5px);
+    transform: translateX(6px);
   }
   75% {
     transform: translateX(-3px);
@@ -605,15 +670,11 @@
   *::after {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
-    transition-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
   }
 
   /* il cartello resta leggibile, semplicemente non si muove */
-  .giro {
-    animation-delay: 1950ms !important;
-  }
-
-  .occhio-sveglio {
-    animation: none !important;
+  .stacco {
+    animation-delay: 2150ms !important;
   }
 }

@@ -25,12 +25,12 @@ import { MenuSheet } from './components/MenuSheet';
 import { PhaseFlip, type PhaseCue } from './components/PhaseFlip';
 import type { Tone } from './components/ui';
 
-// Il colore del campo per ogni fase, usato anche dalla barra del browser
+// Il colore di fondo per ogni fase, usato anche dalla barra del browser
 const TONE_COLOR: Record<Tone, string> = {
-  tavolo: '#0e4a3a',
-  notte: '#121b3e',
-  giorno: '#f4b322',
-  rogo: '#b52715',
+  tavolo: '#2f2942',
+  notte: '#191d3d',
+  giorno: '#35452c',
+  rogo: '#40161f',
 };
 
 function toneOf(game: ClientGameView | null): Tone {
@@ -107,8 +107,8 @@ export default function App() {
     setHushed(tone === 'notte');
   }, [tone]);
 
-  // A ogni vero cambio di fase: un suono e una carta che si gira. Vale il layout
-  // effect, così la nuova schermata non si intravede prima della carta.
+  // A ogni vero cambio di fase: un suono e uno stacco a tutto schermo. Vale il layout
+  // effect, così la nuova schermata non si intravede prima dello stacco.
   useLayoutEffect(() => {
     if (!game) {
       lastPhaseRef.current = null;
@@ -124,21 +124,20 @@ export default function App() {
     const next = (c: Omit<PhaseCue, 'key'>) => setCue({ key: Date.now(), ...c });
     if (game.phase === 'NIGHT') {
       fxNightFall();
-      next({ tone: 'notte', emblem: 'luna', title: `Notte ${game.round}`, proverb: PROVERB.night });
+      next({ scene: 'lupo', title: `Notte ${game.round}`, proverb: PROVERB.night });
     } else if (game.phase === 'DAWN_DAY') {
       fxDawnBreak();
-      next({ tone: 'giorno', emblem: 'sole', title: 'È l’alba', proverb: PROVERB.dawn });
+      next({ scene: 'giorno', title: 'È l’alba', proverb: PROVERB.dawn });
     } else if (game.phase === 'VOTING') {
       fxVoteOpen();
-      next({ tone: 'rogo', emblem: 'rogo', title: 'Si vota', proverb: PROVERB.vote });
+      next({ scene: 'rogo', title: 'Si vota', proverb: PROVERB.vote });
     } else if (game.phase === 'KAMIKAZE_REVENGE') {
       fxElimination();
     } else if (game.phase === 'GAME_OVER') {
       const wolves = game.winner === 'wolves';
       fxVictory(wolves);
       next({
-        tone: wolves ? 'rogo' : 'giorno',
-        emblem: wolves ? 'luna' : 'sole',
+        scene: wolves ? 'lupo' : 'giorno',
         title: 'È finita',
         proverb: PROVERB.end,
       });
@@ -251,7 +250,7 @@ export default function App() {
   return (
     <div data-tone={tone} className="min-h-dvh">
       {game && !online && (
-        <p role="status" className="sticky top-0 z-50 bg-[#17131a] px-4 py-2.5 text-center font-semibold text-[#fbfaf5]">
+        <p role="status" className="sticky top-0 z-50 bg-[var(--contorno)] px-4 py-2.5 text-center text-[var(--oro)]">
           Connessione persa. Riprovo da solo, resta qui.
         </p>
       )}
@@ -259,10 +258,10 @@ export default function App() {
       {game && errorBanner && (
         <div
           role="alert"
-          className="fixed inset-x-3 top-3 z-[70] mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg bg-[#17131a] py-2 pr-2 pl-4 leading-tight text-[#fbfaf5]"
+          className="finestra fixed inset-x-2 top-2 z-[70] mx-auto flex max-w-md items-center justify-between gap-3 leading-tight"
         >
           <span>{errorBanner}</span>
-          <button type="button" onClick={() => setErrorBanner(null)} className="min-h-11 shrink-0 px-3 font-bold underline underline-offset-4">
+          <button type="button" onClick={() => setErrorBanner(null)} className="bottone-testo shrink-0">
             Ho capito
           </button>
         </div>
@@ -309,7 +308,6 @@ export default function App() {
       {game && showMenu && (
         <MenuSheet
           game={game}
-          tone={tone}
           onOpenRules={openRules}
           onAdvance={advancePhase}
           onLeave={handleLeaveRoom}

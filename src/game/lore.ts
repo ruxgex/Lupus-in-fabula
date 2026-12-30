@@ -1,30 +1,29 @@
 import type { RoleId } from './roles';
 
 /**
- * Il mazzo parla per proverbi, come gli assi trevisani ("Non ti fidar di me se il
- * cuor ti manca"). Uno per carta, uno per momento della partita: mai al posto di
- * un'istruzione, sempre accanto.
+ * I ruoli divisi in quattro gruppi (ognuno ha la sua icona) e i proverbi: uno per
+ * ruolo, uno per momento della partita. Mai al posto di un'istruzione, sempre accanto.
  */
 export type SuitId = 'zanne' | 'occhi' | 'scudi' | 'forche';
 
 export const SUITS: Record<SuitId, { name: string; meaning: string; roles: RoleId[] }> = {
   zanne: {
-    name: 'Zanne',
+    name: 'Predatori',
     meaning: 'Stanno coi Lupi e colpiscono di notte.',
     roles: ['lupo_mannaro', 'assassino', 'vampiro'],
   },
   occhi: {
-    name: 'Occhi',
+    name: 'Indagatori',
     meaning: 'Ogni notte scoprono qualcosa sugli altri.',
     roles: ['veggente', 'civetta', 'bardo', 'prostituta'],
   },
   scudi: {
-    name: 'Scudi',
+    name: 'Protettori',
     meaning: 'Proteggono, bloccano o resistono.',
     roles: ['guardia', 'druido', 'veggente_supremo', 'immortale', 'fenice', 'figlio_dei_lupi'],
   },
   forche: {
-    name: 'Forche',
+    name: 'Popolani',
     meaning: 'Il popolo, con le sue sorprese.',
     roles: ['contadino', 'sindaco', 'cacciatore', 'kamikaze', 'matto', 'mitomane', 'sosia'],
   },
@@ -60,12 +59,8 @@ export const ROLE_PROVERB: Record<RoleId, string> = {
 };
 
 export const PROVERB = {
-  home: 'Non ti fidar di me se il cuor ti manca',
-  lobbyWaiting: 'Chi tardi arriva male alloggia',
   night: 'Di notte tutti i gatti sono grigi',
   dawn: "Il mattino ha l'oro in bocca",
-  dawnDeath: 'Lupus in fabula',
-  dawnQuiet: 'Nessuna nuova, buona nuova',
   vote: 'Al lupo, al lupo!',
   burned: 'Cosa fatta, capo ha',
   tie: 'Tra i due litiganti il terzo gode',

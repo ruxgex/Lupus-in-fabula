@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { CardBack } from '../art/emblems';
-import { RoleFigure } from '../art/figures';
+import { RoleArt, Sprite } from '../art/sprites';
 import { PROVERB } from '../game/lore';
 import { isPassiveAtNight, ROLE_DEFINITIONS, type RoleId } from '../game/roles';
 import type { ClientGameView, PublicPlayer } from '../game/types';
 import { fxConfirm, fxElimination, fxSelect, fxTap } from '../lib/feedback';
 import { SecretCard } from './SecretCard';
-import { Button, ChoiceGrid, joinNames, Proverb, Seat, TopBar, Village, type Choice } from './ui';
+import { Button, ChoiceGrid, Dialogue, joinNames, Seat, Stage, Village, type Choice } from './ui';
 
 export interface GameActions {
   confirmRole: () => void;
@@ -24,7 +23,7 @@ interface PhaseProps {
   game: ClientGameView;
   act: GameActions;
   onOpenMenu: () => void;
-  /** Vero mentre la carta di fase sta ancora girando sopra la schermata. */
+  /** Vero mentre lo stacco di fase copre ancora la schermata. */
   covered: boolean;
 }
 
@@ -33,7 +32,7 @@ const hostName = (game: ClientGameView) => game.players.find((p) => p.isHost)?.n
 /** Testo al centro del banco quando non tocca a te. */
 function Waiting({ children }: { children: React.ReactNode }) {
   return (
-    <p role="status" className="flex min-h-14 flex-1 items-center leading-tight font-semibold">
+    <p role="status" className="flex min-h-14 flex-1 items-center leading-tight">
       {children}
     </p>
   );
@@ -55,7 +54,7 @@ function HostSkip({ game, act, label }: { game: ClientGameView; act: GameActions
   );
 }
 
-/* ------------------------------------------------------------------ Le carte */
+/* ---------------------------------------------------------------- La lettera */
 
 function DealtView({ game, act, onOpenMenu }: PhaseProps) {
   const [peeked, setPeeked] = useState(false);
@@ -64,25 +63,34 @@ function DealtView({ game, act, onOpenMenu }: PhaseProps) {
 
   return (
     <main className="schermata" data-tone="tavolo">
-      <TopBar title={me.roleConfirmed ? 'In bocca al lupo' : 'La tua carta'} onMenu={onOpenMenu} />
-      <p className="mt-2 text-[var(--su-campo-2)]">
-        {me.roleConfirmed ? 'La carta resta qui sotto: puoi riguardarla quando vuoi.' : 'Copri lo schermo con la mano, poi guardala.'}
-      </p>
+      <Stage scene="portone" title="Il tuo ruolo" onMenu={onOpenMenu} />
+      <Dialogue
+        text={
+          me.roleConfirmed
+            ? 'In bocca al lupo. La lettera resta qui sotto: puoi rileggerla quando vuoi.'
+            : 'È arrivata una lettera per te. Copri lo schermo con la mano, poi aprila.'
+        }
+      />
 
       {me.roleConfirmed ? (
         <div className="mt-5 pb-6">
-          <Village players={game.players} meId={me.id} noteFor={(p) => (p.roleConfirmed ? 'ha guardato' : 'sta guardando')} />
+          <Village
+            players={game.players}
+            meId={me.id}
+            noteFor={(p) => (p.roleConfirmed ? 'ha letto' : 'sta leggendo')}
+            emoteFor={(p) => (p.roleConfirmed ? 'si' : 'dubbio')}
+          />
         </div>
       ) : (
         <div className="grid flex-1 place-items-center py-6 text-center">
-          <SecretCard big game={game} onPeeked={() => setPeeked(true)} />
+          <SecretCard big tone="tavolo" game={game} onPeeked={() => setPeeked(true)} />
         </div>
       )}
 
       <div className="banco">
         {me.roleConfirmed ? (
           <>
-            <SecretCard game={game} />
+            <SecretCard tone="tavolo" game={game} />
             <div className="flex-1">
               <Waiting>{late.length > 0 ? `Aspettiamo ${joinNames(late.slice(0, 4).map((p) => p.name))}.` : 'Ci siamo tutti.'}</Waiting>
               {late.length > 0 && <HostSkip game={game} act={act} label="Comincia lo stesso" />}
@@ -97,7 +105,7 @@ function DealtView({ game, act, onOpenMenu }: PhaseProps) {
               act.confirmRole();
             }}
           >
-            {peeked ? 'So chi sono' : 'Prima guarda la carta'}
+            {peeked ? 'So chi sono' : 'Prima apri la lettera'}
           </Button>
         )}
       </div>
@@ -111,29 +119,22 @@ function DealtView({ game, act, onOpenMenu }: PhaseProps) {
 function AsleepView({ game, act, onOpenMenu }: PhaseProps) {
   const { me, progress } = game;
   return (
-    <main className="schermata relative" data-tone="notte">
-      <CardBack className="fixed inset-0 h-full w-full" />
-      <div className="relative z-10 -mx-[1.125rem] -mt-4 bg-[var(--campo)] px-[1.125rem] pt-4 pb-2">
-        <TopBar title={`Notte ${game.round}`} onMenu={onOpenMenu} />
-      </div>
-      <div className="relative z-10 grid flex-1 place-items-end pb-8">
-        <div className="w-full rounded-xl bg-[var(--campo)] p-6 text-center">
-          <h2 data-testid="night-waiting-title" className="titolo text-[2.75rem]">
-            {me.alive ? 'Chiudi gli occhi' : 'Occhi aperti, bocca chiusa'}
-          </h2>
-          <p className="mt-2 text-[var(--su-campo-2)]">
-            {me.alive
-              ? 'Posa il telefono a faccia in giù.'
-              : 'Non sei più tra i vivi: puoi guardare tutto, ma non puoi dire niente.'}
-          </p>
-          <p className="mt-4 text-xl font-bold" role="status">
+    <main className="schermata" data-tone="notte">
+      <Stage scene="notte" title={`Notte ${game.round}`} onMenu={onOpenMenu} />
+      <Dialogue testId="night-waiting-title" text={me.alive ? 'Chiudi gli occhi.' : 'Occhi aperti, bocca chiusa.'}>
+        {me.alive ? 'Posa il telefono a faccia in giù.' : 'Non sei più tra i vivi: puoi guardare tutto, ma non puoi dire niente.'}
+      </Dialogue>
+      <div className="grid flex-1 place-items-center py-6 text-center">
+        <div className="grid justify-items-center">
+          <Sprite name="lanterna" scale={5} className="notturno" />
+          <p className="mt-5 text-[1.5rem]" role="status">
             {progress.readyCount} su {progress.totalCount} hanno finito
           </p>
           <HostSkip game={game} act={act} label="Chiudi la notte adesso" />
         </div>
       </div>
       <div className="banco">
-        <SecretCard game={game} />
+        <SecretCard tone="notte" game={game} />
         <Waiting>Silenzio fino all’alba.</Waiting>
       </div>
     </main>
@@ -144,18 +145,18 @@ function nightNote(role: RoleId, passive: boolean): string {
   if (passive) return 'Non succede niente, ma a fine partita vedrai se avevi fiuto.';
   switch (ROLE_DEFINITIONS[role].nightAction) {
     case 'wolf_kill':
-      return 'Se siete più Lupi, conta la scelta con più voti. Sulle carte vedi chi punta chi.';
+      return 'Se siete più Lupi, conta la scelta con più voti. Sotto gli stemmi vedi chi punta chi.';
     case 'hunter_shoot':
       return 'Se spari, morirai anche tu.';
     case 'inspect_soul':
     case 'inspect_identity':
     case 'ask_role_presence':
     case 'visit_target':
-      return "All'alba la risposta sarà sulla tua carta.";
+      return "All'alba la risposta sarà nella tua lettera.";
     case 'protect':
       return 'Mai la stessa persona per due notti di fila.';
     default:
-      return 'Ricontrolla la tua carta se hai un dubbio.';
+      return 'Rileggi la lettera se hai un dubbio.';
   }
 }
 
@@ -182,7 +183,9 @@ function NightView(props: PhaseProps) {
           id,
           content: (
             <div className="posto-faccia">
-              <RoleFigure role={id} className="posto-volto" />
+              <span className="posto-volto">
+                <RoleArt role={id} scale="var(--volto) * 0.8" />
+              </span>
               <span className="posto-nome">{ROLE_DEFINITIONS[id].name}</span>
               <span className="posto-nota" />
             </div>
@@ -194,7 +197,7 @@ function NightView(props: PhaseProps) {
           const inPack = def.nightAction === 'wolf_kill' && me.fellowWolves.some((w) => w.id === p.id);
           const guarded = def.nightAction === 'protect' && me.lastGuardedTargetId === p.id;
           const pack = packPicks.get(p.id);
-          const note = inPack ? 'con te' : guarded ? 'già ieri' : pack ? `${joinNames(pack)} ${pack.length > 1 ? 'puntano' : 'punta'} qui` : undefined;
+          const note = inPack ? 'con te' : guarded ? 'già ieri' : pack ? `${joinNames(pack)} qui` : undefined;
           return { id: p.id, disabled: inPack || guarded, content: <Seat player={p} meId={me.id} note={note} /> };
         });
 
@@ -202,11 +205,12 @@ function NightView(props: PhaseProps) {
 
   return (
     <main className="schermata" data-tone="notte">
-      <TopBar title={`Notte ${game.round}`} onMenu={onOpenMenu} />
-      <p className="mt-2 text-xl font-semibold">{passive ? 'Di chi sospetti?' : def.nightPrompt}</p>
-      {/* Due righe per tutti: la griglia parte alla stessa altezza qualunque sia il ruolo */}
-      <p className="min-h-[2lh] text-[var(--su-campo-2)]">{nightNote(role, passive)}</p>
-      <div className="mt-4 pb-6">
+      <Stage scene="notte" title={`Notte ${game.round}`} onMenu={onOpenMenu} />
+      {/* Finestra alta uguale per tutti: la griglia parte dallo stesso punto qualunque sia il ruolo */}
+      <div className="grid min-h-[8.5rem]">
+        <Dialogue text={passive ? 'Di chi sospetti?' : def.nightPrompt}>{nightNote(role, passive)}</Dialogue>
+      </div>
+      <div className="mt-6 pb-6">
         <ChoiceGrid label={passive ? 'Di chi sospetti?' : def.nightPrompt} choices={choices} value={picked} onChange={setPicked} />
         {skipLabel && (
           <button
@@ -222,7 +226,7 @@ function NightView(props: PhaseProps) {
         )}
       </div>
       <div className="banco">
-        <SecretCard game={game} />
+        <SecretCard tone="notte" game={game} />
         {/* Il bottone non dice mai cosa stai facendo: lo legge anche il vicino. */}
         <Button
           className="flex-1"
@@ -264,33 +268,30 @@ function DayView({ game, act, onOpenMenu, covered }: PhaseProps) {
   const others = game.players.filter((p) => p.alive && !p.isHost);
   const ready = others.filter((p) => p.dayReady).length;
 
-  let headline = 'Il villaggio si sveglia';
+  let headline = 'Il villaggio si sveglia…';
   if (revealed) {
-    if (itsMe) headline = names.length ? `Tu e ${joinNames(names)} non aprite gli occhi` : 'Tu non apri gli occhi';
-    else if (names.length) headline = `${joinNames(names)} non ${names.length > 1 ? 'aprono' : 'apre'} gli occhi`;
-    else headline = 'Stanotte non è morto nessuno';
+    if (itsMe) headline = names.length ? `Tu e ${joinNames(names)} non aprite gli occhi.` : 'Tu non apri gli occhi.';
+    else if (names.length) headline = `${joinNames(names)} non ${names.length > 1 ? 'aprono' : 'apre'} gli occhi.`;
+    else headline = 'Stanotte non è morto nessuno.';
   }
 
   return (
     <main className="schermata" data-tone="giorno">
-      <TopBar quiet title={`Giorno ${game.round}`} onMenu={onOpenMenu} />
-      <div className="mt-1 min-h-[9.5rem]" aria-live="polite">
-        <p
-          className={`titolo text-balance ${headline.length > 32 ? 'text-[2.5rem]' : 'text-[3.5rem]'}`}
-          data-testid={revealed && deadTonight.size > 0 ? 'dawn-victims' : undefined}>
-          {headline}
-        </p>
+      <Stage scene="giorno" title={`Giorno ${game.round}`} onMenu={onOpenMenu} />
+      <Dialogue text={headline} testId={revealed && deadTonight.size > 0 ? 'dawn-victims' : undefined}>
         {revealed && (
           <>
-            <Proverb className="mt-2">{deadTonight.size > 0 ? PROVERB.dawnDeath : PROVERB.dawnQuiet}</Proverb>
-            {report?.draggedByKamikaze && <p className="mt-2 font-semibold">Il Kamikaze ha trascinato con sé {report.draggedByKamikaze}.</p>}
-            {report && report.revivedNames.length > 0 && (
-              <p className="mt-2 font-semibold">La Fenice rinasce: {joinNames(report.revivedNames)} torna in gioco.</p>
+            {!report?.draggedByKamikaze && !report?.revivedNames.length && !report?.mattoCancelledNight && (
+              <p>{deadTonight.size > 0 ? 'Chi è stato? Parlatene.' : 'Ma il Lupo è ancora tra voi. Parlatene.'}</p>
             )}
-            {report?.mattoCancelledNight && <p className="mt-2 font-semibold">È morto il Matto: stanotte nessun altro potere ha funzionato.</p>}
+            {report?.draggedByKamikaze && <p>Il Kamikaze ha trascinato con sé {report.draggedByKamikaze}.</p>}
+            {report && report.revivedNames.length > 0 && (
+              <p>La Fenice rinasce: {joinNames(report.revivedNames)} torna in gioco.</p>
+            )}
+            {report?.mattoCancelledNight && <p>È morto il Matto: stanotte nessun altro potere ha funzionato.</p>}
           </>
         )}
-      </div>
+      </Dialogue>
 
       <div className="mt-4 pb-6">
         <Village
@@ -298,15 +299,16 @@ function DayView({ game, act, onOpenMenu, covered }: PhaseProps) {
           meId={me.id}
           coveredIds={coveredIds}
           noteFor={(p) => (p.alive && p.dayReady ? 'vuole votare' : undefined)}
+          emoteFor={(p) => (p.alive && p.dayReady ? 'esclama' : undefined)}
         />
       </div>
 
       <div className="banco">
-        <SecretCard game={game} />
+        <SecretCard tone="giorno" game={game} />
         {me.isHost ? (
           <div className="flex-1">
-            <p className="mb-2 text-base leading-tight">
-              {ready > 0 ? `Vogliono votare in ${ready} su ${others.length}.` : 'Parlatene. Il voto lo apri tu.'}
+            <p className="mb-2 text-[1.125rem] leading-none">
+              {ready > 0 ? `Vogliono votare in ${ready} su ${others.length}.` : 'Il voto lo apri tu.'}
             </p>
             <Button
               className="w-full"
@@ -348,6 +350,16 @@ const MAYOR_OPTIONS: Array<{ id: MayorPower; label: string }> = [
   { id: 'veto', label: 'Annullo il rogo' },
 ];
 
+function PyreStage({ title, onMenu }: { title: string; onMenu: () => void }) {
+  return (
+    <Stage scene="rogo" title={title} onMenu={onMenu}>
+      <span className="absolute inset-x-0 bottom-7 grid justify-center">
+        <Sprite name="fuoco" scale={4} className="fiamma" />
+      </span>
+    </Stage>
+  );
+}
+
 function VoteView({ game, act, onOpenMenu }: PhaseProps) {
   const { me, progress } = game;
   const [picked, setPicked] = useState('');
@@ -358,19 +370,20 @@ function VoteView({ game, act, onOpenMenu }: PhaseProps) {
     const late = game.players.filter((p) => p.alive && !p.hasActed);
     return (
       <main className="schermata" data-tone="rogo">
-        <TopBar title="Al rogo" onMenu={onOpenMenu} />
-        <p className="mt-2 text-xl font-semibold" role="status">
-          {me.alive ? 'Hai votato.' : 'I vivi stanno votando.'} {progress.readyCount} voti su {progress.totalCount}.
-        </p>
-        <div className="mt-4 pb-6">
+        <PyreStage title="Al rogo" onMenu={onOpenMenu} />
+        <Dialogue text={me.alive ? 'Hai votato. Il fuoco è già acceso.' : 'I vivi stanno votando.'}>
+          {progress.readyCount} voti su {progress.totalCount}
+        </Dialogue>
+        <div className="mt-6 pb-6">
           <Village
             players={game.players}
             meId={me.id}
             noteFor={(p) => (p.alive ? (p.hasActed ? 'ha votato' : 'ci pensa') : undefined)}
+            emoteFor={(p) => (p.alive ? (p.hasActed ? 'si' : 'dubbio') : undefined)}
           />
         </div>
         <div className="banco">
-          <SecretCard game={game} />
+          <SecretCard tone="rogo" game={game} />
           <div className="flex-1">
             <Waiting>{late.length > 0 ? `Si aspetta ${joinNames(late.slice(0, 4).map((p) => p.name))}.` : 'Si contano i voti.'}</Waiting>
             {late.length > 0 && <HostSkip game={game} act={act} label="Chiudi il voto adesso" />}
@@ -385,16 +398,19 @@ function VoteView({ game, act, onOpenMenu }: PhaseProps) {
 
   return (
     <main className="schermata" data-tone="rogo">
-      <TopBar title="Al rogo" onMenu={onOpenMenu} />
-      <p className="mt-2 text-xl font-semibold">{veto ? 'Oggi non brucia nessuno.' : 'Chi mandi al rogo?'}</p>
+      <PyreStage title="Al rogo" onMenu={onOpenMenu} />
+      <Dialogue text={veto ? 'Oggi non brucia nessuno.' : 'Chi mandi al rogo?'}>
+        {!veto && 'Chi prende più voti esce dal gioco. In parità, nessuno.'}
+      </Dialogue>
 
-      <div className="mt-4 pb-6">
+      <div className="mt-6 pb-6">
         {!veto && (
           <ChoiceGrid
             label="Chi mandi al rogo?"
             choices={game.players
               .filter((p) => p.alive && p.id !== me.id)
-              .map((p) => ({ id: p.id, content: <Seat player={p} meId={me.id} note={p.hasActed ? 'ha votato' : undefined} /> }))}
+              .map((p) => ({ id: p.id, content: <Seat player={p} meId={me.id} note={p.hasActed ? 'ha votato' : undefined} emote={p.hasActed ? 'si' : undefined} />,
+              }))}
             value={picked}
             onChange={setPicked}
           />
@@ -409,11 +425,11 @@ function VoteView({ game, act, onOpenMenu }: PhaseProps) {
               <fieldset className="grid gap-1">
                 <legend className="sr-only">Potere del Sindaco</legend>
                 {MAYOR_OPTIONS.map((o) => (
-                  <label key={o.id} className="flex min-h-12 items-center gap-3">
+                  <label key={o.id} className="flex min-h-12 items-center gap-4 pl-1">
                     <input
                       type="radio"
                       name="potere"
-                      className="size-6 accent-[var(--i-oro)]"
+                      className="pallino"
                       checked={power === o.id}
                       onChange={() => {
                         fxSelect();
@@ -430,7 +446,7 @@ function VoteView({ game, act, onOpenMenu }: PhaseProps) {
       </div>
 
       <div className="banco">
-        <SecretCard game={game} />
+        <SecretCard tone="rogo" game={game} />
         <Button
           className="min-w-0 flex-1"
           disabled={!veto && !target}
@@ -446,15 +462,12 @@ function VoteView({ game, act, onOpenMenu }: PhaseProps) {
   );
 }
 
-/** I voti come fiammiferi: si contano a colpo d'occhio, senza barre né percentuali. */
-function Matches({ n }: { n: number }) {
+/** I voti come torce: si contano a colpo d'occhio, senza barre né percentuali. */
+function Torches({ n }: { n: number }) {
   return (
-    <span className="flex flex-wrap gap-x-1.5" aria-hidden="true">
+    <span className="flex flex-wrap gap-1.5" aria-hidden="true">
       {Array.from({ length: n }, (_, i) => (
-        <svg key={i} viewBox="0 0 10 34" className="h-8 w-2.5" style={{ transform: `rotate(${((i * 37) % 13) - 6}deg)` }}>
-          <path d="M5 8V33" stroke="var(--su-carta)" strokeWidth="3" strokeLinecap="round" />
-          <ellipse cx="5" cy="6" rx="3.800" ry="5.500" fill="var(--i-rosso)" />
-        </svg>
+        <Sprite key={i} name="torcia" scale={2.5} />
       ))}
     </span>
   );
@@ -465,7 +478,7 @@ function VerdictView({ game, act, onOpenMenu }: PhaseProps) {
   const burnedId = report?.eliminatedId ?? null;
   const [turned, setTurned] = useState(false);
 
-  // Prima si leggono i voti, poi la carta si gira
+  // Prima si leggono i voti, poi compare la lapide
   useEffect(() => {
     const t = window.setTimeout(() => {
       setTurned(true);
@@ -479,38 +492,32 @@ function VerdictView({ game, act, onOpenMenu }: PhaseProps) {
   const burnedMe = report.eliminatedId === me.id;
   const headline = report.eliminatedName
     ? burnedMe
-      ? 'Il villaggio brucia te'
-      : `Il villaggio brucia ${report.eliminatedName}`
+      ? 'Il villaggio brucia te.'
+      : `Il villaggio brucia ${report.eliminatedName}.`
     : report.mayorVetoed
-      ? 'Il Sindaco spegne il rogo'
+      ? 'Il Sindaco spegne il rogo.'
       : report.isTie
-        ? 'Parità: non brucia nessuno'
-        : 'Nessun voto, nessun rogo';
+        ? 'Parità: non brucia nessuno.'
+        : 'Nessun voto, nessun rogo.';
 
   return (
     <main className="schermata" data-tone="rogo">
-      <TopBar quiet title="Il verdetto" onMenu={onOpenMenu} />
-      <h2
-        className={`titolo mt-1 ${headline.length > 32 ? 'text-[2.75rem]' : 'text-[3.5rem]'}`}
-        data-testid={report.eliminatedName ? 'vote-eliminated-name' : undefined}>
-        {headline}
-      </h2>
-      {(report.eliminatedName || report.mayorVetoed || report.isTie) && (
-        <Proverb className="mt-2">{report.eliminatedName ? PROVERB.burned : report.mayorVetoed ? PROVERB.veto : PROVERB.tie}</Proverb>
-      )}
-      {report.draggedByKamikaze && (
-        <p className="mt-4 text-xl font-semibold">Era il Kamikaze, e ha trascinato con sé {report.draggedByKamikaze}.</p>
-      )}
+      <PyreStage title="Il verdetto" onMenu={onOpenMenu} />
+      <Dialogue text={headline} testId={report.eliminatedName ? 'vote-eliminated-name' : undefined}>
+        {report.draggedByKamikaze
+          ? `Era il Kamikaze, e ha trascinato con sé ${report.draggedByKamikaze}.`
+          : `«${report.eliminatedName ? PROVERB.burned : report.mayorVetoed ? PROVERB.veto : PROVERB.tie}»`}
+      </Dialogue>
 
       {report.tally.length > 0 && (
-        <ul className="carta mt-5 px-4 py-2" aria-label="Voti">
+        <ul className="carta -mx-1.5 mt-2" aria-label="Voti">
           {report.tally.map((row) => (
-            <li key={row.playerId} className="flex items-center gap-3 border-b border-[#d9d4c6] py-2 last:border-0">
-              <span className="w-28 shrink-0 leading-tight font-bold [overflow-wrap:anywhere]">{row.playerName}</span>
+            <li key={row.playerId} className="flex items-center gap-3 border-b-3 border-[var(--riga)] py-1.5 last:border-0">
+              <span className="w-28 shrink-0 leading-none [overflow-wrap:anywhere]">{row.playerName}</span>
               <span className="flex-1">
-                <Matches n={row.votes} />
+                <Torches n={row.votes} />
               </span>
-              <span className="text-xl font-bold">
+              <span className="text-[1.625rem]">
                 {row.votes}
                 <span className="sr-only"> voti</span>
               </span>
@@ -524,7 +531,7 @@ function VerdictView({ game, act, onOpenMenu }: PhaseProps) {
       </div>
 
       <div className="banco">
-        <SecretCard game={game} />
+        <SecretCard tone="rogo" game={game} />
         {me.isHost ? (
           <Button
             className="flex-1"
@@ -552,11 +559,13 @@ function KamikazeView({ game, act, onOpenMenu }: PhaseProps) {
 
   return (
     <main className="schermata" data-tone="rogo">
-      <TopBar title={mine ? 'Non da solo' : 'Il Kamikaze'} onMenu={onOpenMenu} />
+      <PyreStage title="Il Kamikaze" onMenu={onOpenMenu} />
+      <Dialogue
+        text={mine ? 'Sei fuori, ma non da solo. Chi porti con te?' : `${ctx.kamikazePlayerName} era il Kamikaze, e sta scegliendo chi portare con sé.`}
+      />
       {mine ? (
         <>
-          <p className="mt-2 text-xl font-semibold">Sei fuori. Chi porti con te?</p>
-          <div className="mt-4 pb-6">
+          <div className="mt-6 pb-6">
             <ChoiceGrid
               label="Chi porti con te?"
               choices={game.players.filter((p) => p.alive).map((p) => ({ id: p.id, content: <Seat player={p} meId={game.me.id} /> }))}
@@ -578,13 +587,8 @@ function KamikazeView({ game, act, onOpenMenu }: PhaseProps) {
           </div>
         </>
       ) : (
-        <div className="grid flex-1 place-items-center py-6 text-center">
-          <div>
-            <RoleFigure role="kamikaze" className="carta mx-auto w-56 p-3" />
-            <p className="mt-5 text-2xl leading-snug font-semibold" role="status">
-              {ctx.kamikazePlayerName} era il Kamikaze, e sta scegliendo chi portare con sé.
-            </p>
-          </div>
+        <div className="grid flex-1 place-items-center py-6">
+          <Sprite name="clessidra" scale={5} />
         </div>
       )}
     </main>
@@ -611,36 +615,33 @@ function FinaleView({ game, act, onOpenMenu }: PhaseProps) {
 
   return (
     <main className="schermata" data-tone={wolvesWon ? 'rogo' : 'giorno'}>
-      <TopBar title={wolvesWon ? 'Vincono i Lupi' : 'Vince il villaggio'} onMenu={onOpenMenu} />
-      <Proverb className="mt-2 text-xl">{wolvesWon ? PROVERB.wolvesWin : PROVERB.villageWins}</Proverb>
+      <Stage scene={wolvesWon ? 'lupo' : 'giorno'} title={wolvesWon ? 'Vincono i Lupi' : 'Vince il villaggio'} onMenu={onOpenMenu} />
+      <Dialogue testId="victory-banner" text={iWon ? 'Hai vinto!' : 'Hai perso.'}>
+        «{wolvesWon ? PROVERB.wolvesWin : PROVERB.villageWins}»
+      </Dialogue>
 
-      <div className="carta mt-5 flex items-center gap-4 p-4">
-        {me.role && <RoleFigure role={me.role} className="w-28 shrink-0" />}
-        <div>
-          <p className="titolo text-[2.25rem]" data-testid="victory-banner">
-            {iWon ? 'Hai vinto' : 'Hai perso'}
-          </p>
-          <p className="leading-snug">
-            {me.role && `La tua carta: ${ROLE_DEFINITIONS[me.role].name}. `}
-            {me.alive ? 'E sei ancora in piedi.' : iWon ? 'Anche se non l’hai visto coi tuoi occhi.' : ''}
-          </p>
-        </div>
+      <div className="mt-3 flex items-center gap-4">
+        <Sprite name={wolvesWon ? 'stendardo-lupi' : 'stendardo-villaggio'} scale={3} className="shrink-0" />
+        <p className="leading-tight">
+          {me.role && `Eri: ${ROLE_DEFINITIONS[me.role].name}. `}
+          {me.alive ? 'E sei ancora in piedi.' : iWon ? 'Anche se non l’hai visto coi tuoi occhi.' : ''}
+        </p>
       </div>
 
       {noses.length > 0 && (
-        <p className="mt-5 text-xl leading-snug">
-          <strong>Il miglior fiuto è di {joinNames(noses.map((p) => p.name))}:</strong>{' '}
+        <p className="mt-4 leading-tight">
+          <span className="oro">Il miglior fiuto è di {joinNames(noses.map((p) => p.name))}:</span>{' '}
           {best === 1 ? 'un sospetto giusto' : `${best} sospetti giusti`} durante la notte.
         </p>
       )}
 
-      <h2 className="mt-6 mb-3 text-2xl font-bold">Chi era chi</h2>
+      <h2 className="mt-6 mb-3 text-[1.75rem] leading-none">Chi era chi</h2>
       <ul className="posti pb-6" data-testid="gameover-roles-list">
         {sorted.map((p) => (
           <li key={p.id} className="posto-faccia posto">
-            {p.revealedRole && <RoleFigure role={p.revealedRole} className="w-[82%]" />}
+            <span className="posto-volto">{p.revealedRole && <RoleArt role={p.revealedRole} scale="var(--volto) * 0.8" />}</span>
             <span className="posto-nome">{p.name}</span>
-            <span className={`posto-nota ${p.revealedFaction === 'wolves' ? 'font-bold text-[#a81f11]' : ''}`}>{finalRoleName(p)}</span>
+            <span className={`posto-nota ${p.revealedFaction === 'wolves' ? '!text-[#ff9d84]' : ''}`}>{finalRoleName(p)}</span>
           </li>
         ))}
       </ul>
