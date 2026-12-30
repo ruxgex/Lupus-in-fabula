@@ -1,5 +1,6 @@
 import React from 'react';
-import { ROLE_DEFINITIONS, type RoleId } from '../game/roles';
+import { Eye, EyeOff } from 'lucide-react';
+import { ROLE_DEFINITIONS, type Faction, type RoleId } from '../game/roles';
 
 interface BevelButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'crimson' | 'moss' | 'stone' | 'parchment';
@@ -127,7 +128,6 @@ export function GothicCardShell({
         theme === 'day' ? 'gothic-day-bg' : 'gothic-sky-bg'
       } ${className}`}
     >
-      {/* Subtle illustrated corner filigree */}
       <svg
         aria-hidden="true"
         viewBox="0 0 24 24"
@@ -215,6 +215,130 @@ export function RolePortrait({
   );
 }
 
+export function WaxSealRoleCard({
+  roleId,
+  faction,
+  revealed,
+  onToggleReveal,
+  fellowWolvesText,
+}: {
+  roleId: RoleId;
+  faction: Faction | null;
+  revealed: boolean;
+  onToggleReveal: () => void;
+  fellowWolvesText?: string | null;
+}) {
+  const def = ROLE_DEFINITIONS[roleId];
+
+  return (
+    <div className="card-flip-stage w-full">
+      <button
+        type="button"
+        onClick={onToggleReveal}
+        aria-label={revealed ? 'Nascondi il tuo ruolo' : 'Svela il tuo ruolo segreto'}
+        aria-pressed={revealed}
+        className="w-full text-left block cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f2d084] rounded-md"
+      >
+        <div className={`card-flip-inner w-full min-h-[372px] ${revealed ? 'is-flipped' : ''}`}>
+          {/* FRONT: Sealed Card Back (safe from shoulder surfing!) */}
+          <div className="card-face absolute inset-0 rounded-md border-2 border-[#5a4a35] bg-gradient-to-b from-[#1a1f36] via-[#14182b] to-[#0e1120] p-6 flex flex-col items-center justify-center text-center shadow-[inset_0_0_0_6px_#14182b,inset_0_0_0_7px_rgba(214,180,120,0.3),0_12px_28px_rgba(0,0,0,0.6)]">
+            <div className="wax-seal w-20 h-20 rounded-full flex items-center justify-center mb-4 transition-transform duration-200 hover:scale-105">
+              <svg viewBox="0 0 36 36" className="w-10 h-10 text-[#f5dfb3]" aria-hidden="true">
+                <path
+                  d="M18 5c2.5 3.4 4.4 5.2 7.5 6.8-1.4 3.2-1.8 6.4-.8 10.2-3 2.5-5.3 4.8-6.7 8-1.4-3.2-3.7-5.5-6.7-8 1-3.8.6-7-.8-10.2C13.6 10.2 15.5 8.4 18 5z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+                <circle cx="18" cy="17" r="3" fill="currentColor" />
+              </svg>
+            </div>
+            <p className="font-heading text-lg font-extrabold text-[#f2dba6] tracking-wide">
+              Carta Sigillata
+            </p>
+            <p className="font-body text-base text-[#bfc5de] mt-1 inline-flex items-center gap-1.5">
+              <Eye className="w-4 h-4 text-[#d8ba80]" />
+              Tocca per svelare
+            </p>
+          </div>
+
+          {/* BACK: Revealed Secret Role Parchment */}
+          <div className="card-face card-face-back parchment-surface rounded-md p-4 sm:p-5 text-center min-h-[372px] flex flex-col justify-between">
+            <div>
+              <RolePortrait
+                roleId={def.id}
+                hero
+                className="w-full max-w-[248px] h-40 mx-auto mb-3"
+              />
+
+              <div className="inline-block px-5 py-1 bg-gradient-to-b from-[#f0d8a8] to-[#cfa96e] border-2 border-[#291a10] rounded-xs shadow-sm">
+                <h2
+                  data-testid="my-role-name"
+                  className="font-heading text-2xl font-extrabold text-[#1f130b]"
+                >
+                  {def.name}
+                </h2>
+              </div>
+
+              <p
+                className={`mt-1.5 font-heading text-xs font-bold tracking-wide ${
+                  faction === 'wolves' ? 'text-[#841c1f]' : 'text-[#3c571e]'
+                }`}
+              >
+                {faction === 'wolves' ? 'Lupi · Anima Nera' : 'Villaggio · Anima Bianca'}
+              </p>
+
+              <p className="mt-2 text-base text-[#24170e] leading-snug max-w-sm mx-auto">
+                {def.description}
+              </p>
+
+              {fellowWolvesText && (
+                <p className="mt-2.5 px-3 py-1.5 rounded border border-[#7c2224]/45 bg-[#eed0c5]/75 text-sm font-bold text-[#4f1314]">
+                  Branco: {fellowWolvesText}
+                </p>
+              )}
+            </div>
+
+            <p className="mt-3 text-xs font-heading font-bold text-[#61452a] inline-flex items-center justify-center gap-1.5">
+              <EyeOff className="w-3.5 h-3.5" />
+              Tocca la carta per coprire
+            </p>
+          </div>
+        </div>
+      </button>
+    </div>
+  );
+}
+
+export function ProgressTrack({
+  current,
+  total,
+  label,
+}: {
+  current: number;
+  total: number;
+  label: string;
+}) {
+  const ratio = total > 0 ? Math.min(1, Math.max(0, current / total)) : 0;
+  return (
+    <div className="w-full space-y-1.5">
+      <div className="flex items-center justify-between text-xs font-heading font-bold text-[#4e3621]">
+        <span>{label}</span>
+        <span className="font-code tabular-nums">
+          {current}/{total}
+        </span>
+      </div>
+      <div className="h-2.5 w-full rounded-xs bg-[#b99c6d] border border-[#4a3420] overflow-hidden">
+        <div
+          className="h-full w-full origin-left bg-gradient-to-r from-[#4b6829] to-[#6f9340] transition-transform duration-300 ease-out"
+          style={{ transform: `scaleX(${ratio})` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function OrnamentDivider() {
   return (
     <div aria-hidden="true" className="flex items-center justify-center gap-2 my-3 text-[#6a4c2d] opacity-80">
@@ -276,13 +400,13 @@ export function RadioCircle({ selected }: { selected: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+      className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors duration-150 ${
         selected
           ? 'border-[#2f4518] bg-[#d9e7bf]'
           : 'border-[#4a3523] bg-[#f3e4c6]'
       }`}
     >
-      {selected && <span className="w-3 h-3 rounded-full bg-[#2f4518]" />}
+      {selected && <span className="w-3 h-3 rounded-full bg-[#2f4518] animate-pop-in" />}
     </span>
   );
 }

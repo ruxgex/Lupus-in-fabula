@@ -9,14 +9,16 @@ import {
   MoonEmblem,
   OrnamentDivider,
   ParchmentPanel,
+  ProgressTrack,
   RadioCircle,
   RibbonBanner,
   RolePortrait,
   SunEmblem,
   VillagerAvatar,
+  WaxSealRoleCard,
   WoodenSignBanner,
 } from './GothicPrimitives';
-import { playClickSound, playConfirmSound } from '../lib/sound';
+import { fxCardFlip, fxConfirm, fxRevealSecret, fxSelect, fxTap } from '../lib/feedback';
 
 interface GamePlayViewsProps {
   game: ClientGameView;
@@ -65,20 +67,39 @@ export function GamePlayViews({
   const [mayorPower, setMayorPower] = useState<'none' | 'veto' | 'double'>('none');
   const [showRolePeek, setShowRolePeek] = useState(false);
   const [revealPrivateVision, setRevealPrivateVision] = useState(false);
+  const [roleCardFlipped, setRoleCardFlipped] = useState(false);
 
-  // Reset local selection whenever phase or round changes
+  // Reset local state cleanly on phase/round transitions
   useEffect(() => {
     setSelectedTargetId('');
     setMayorPower('none');
     setRevealPrivateVision(false);
   }, [game.phase, game.round]);
 
+  // Smooth deal-in 3D flip on entering ROLE_REVEAL
+  useEffect(() => {
+    if (game.phase !== 'ROLE_REVEAL') {
+      setRoleCardFlipped(false);
+      return;
+    }
+    setRoleCardFlipped(false);
+    const t = window.setTimeout(() => {
+      setRoleCardFlipped(true);
+      fxCardFlip();
+    }, 180);
+    return () => clearTimeout(t);
+  }, [game.phase]);
+
   const myRoleDef = game.me.role ? ROLE_DEFINITIONS[game.me.role] : null;
   const latestRoundNotices = game.me.privateNotices.filter((n) => n.round === game.round);
   const alivePlayers = game.players.filter((p) => p.alive);
   const isDayTheme = game.phase === 'DAWN_DAY' || game.phase === 'VOTE_RESULT';
 
-  // Build valid night target candidates
+  const fellowWolvesText =
+    game.me.fellowWolves.length > 0
+      ? game.me.fellowWolves.map((w) => `${w.name} (${ROLE_DEFINITIONS[w.role].name})`).join(' · ')
+      : null;
+
   const nightTargets = alivePlayers.filter((p) => {
     if (!myRoleDef) return false;
     if (!myRoleDef.allowSelf && p.id === game.me.id) return false;
@@ -93,7 +114,6 @@ export function GamePlayViews({
 
   const voteTargets = alivePlayers.filter((p) => p.id !== game.me.id);
 
-  // Determine whether my role has an active selection tonight
   const hasActiveNightPower = Boolean(
     myRoleDef &&
       myRoleDef.nightAction !== 'sleep' &&
@@ -102,7 +122,7 @@ export function GamePlayViews({
 
   const handleConfirmNight = () => {
     if (!myRoleDef) return;
-    playConfirmSound();
+    fxConfirm();
     if (!hasActiveNightPower) {
       onSubmitNightAction({ skip: true });
       return;
@@ -117,12 +137,12 @@ export function GamePlayViews({
   };
 
   const handleSkipNight = () => {
-    playConfirmSound();
+    fxConfirm();
     onSubmitNightAction({ skip: true });
   };
 
   const handleConfirmVote = () => {
-    playConfirmSound();
+    fxConfirm();
     if (mayorPower === 'veto') {
       onSubmitVote('', 'veto');
       return;
@@ -134,29 +154,32 @@ export function GamePlayViews({
 
   const handleConfirmKamikaze = () => {
     if (!selectedTargetId) return;
-    playConfirmSound();
+    fxConfirm();
     onKamikazeTarget(selectedTargetId);
   };
 
+  const maxTallyVotes =
+    game.lastVoteReport && game.lastVoteReport.tally.length > 0
+      ? Math.max(...game.lastVoteReport.tally.map((t) => t.votes), 1)
+      : 1;
+
   return (
-    <main
-      className={`min-h-screen ${isDayTheme ? 'gothic-day-bg' : 'gothic-sky-bg'} flex flex-col items-center justify-center p-3 sm:p-6`}
-    >
+    <main className="relative z-10 min-h-screen flex flex-col items-center justify-center p-3 sm:p-6">
       <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Primary Smartphone-Optimized Gothic Screen */}
         <section className="lg:col-span-7">
           <GothicCardShell theme={isDayTheme ? 'day' : 'night'} className="p-4 sm:p-5">
-            {/* Compact Top Action Strip (Role Peek + Rules + Leave) */}
+            {/* Compact Single-Line Top Action Strip */}
             <div className="flex items-center justify-between gap-1.5 mb-2 flex-nowrap">
               <div className="flex items-center gap-1.5 min-w-0">
                 {game.phase !== 'ROLE_REVEAL' && game.phase !== 'GAME_OVER' && myRoleDef && (
                   <button
                     type="button"
                     onClick={() => {
-                      playClickSound();
+                      fxCardFlip();
                       setShowRolePeek(true);
                     }}
-                    className="min-h-[40px] px-2.5 sm:px-3 rounded border border-[#5e4a31] bg-[#e6cda0] text-[#1f140d] font-heading text-xs font-bold inline-flex items-center gap-1.5 shadow cursor-pointer hover:brightness-105 whitespace-nowrap shrink-0"
+                    className="min-h-[40px] px-2.5 sm:px-3 rounded border border-[#5e4a31] bg-[#e6cda0] text-[#1f140d] font-heading text-xs font-bold inline-flex items-center gap-1.5 shadow cursor-pointer hover:brightness-105 active:scale-95 transition-transform whitespace-nowrap shrink-0"
                   >
                     <Eye className="w-4 h-4 shrink-0" />
                     <span>Il mio Ruolo</span>
@@ -165,7 +188,7 @@ export function GamePlayViews({
                 <button
                   type="button"
                   onClick={() => {
-                    playClickSound();
+                    fxTap();
                     onOpenRules();
                   }}
                   aria-label="Apri guida ai personaggi"
@@ -183,7 +206,7 @@ export function GamePlayViews({
                 <button
                   type="button"
                   onClick={() => {
-                    playClickSound();
+                    fxTap();
                     onLeaveRoom();
                   }}
                   aria-label="Esci dalla partita"
@@ -194,81 +217,55 @@ export function GamePlayViews({
               </div>
             </div>
 
-            {/* ================= SCREEN 3: ROLE REVEAL ================= */}
+            {/* ================= SCREEN 3: ROLE REVEAL (3D WAX SEAL FLIP) ================= */}
             {game.phase === 'ROLE_REVEAL' && myRoleDef && (
-              <div className="animate-scroll-in space-y-4">
+              <div className="animate-scroll-in space-y-3.5">
                 <RibbonBanner title="Il tuo Ruolo" />
 
-                <ParchmentPanel className="text-center">
-                  <RolePortrait
-                    roleId={myRoleDef.id}
-                    hero
-                    className="w-full max-w-[270px] h-48 mx-auto mb-3"
-                  />
+                <WaxSealRoleCard
+                  roleId={myRoleDef.id}
+                  faction={game.me.faction}
+                  revealed={roleCardFlipped}
+                  fellowWolvesText={fellowWolvesText}
+                  onToggleReveal={() => {
+                    fxCardFlip();
+                    setRoleCardFlipped((v) => !v);
+                  }}
+                />
 
-                  <div className="inline-block px-6 py-1.5 bg-gradient-to-b from-[#f0d8a8] to-[#cfa96e] border-2 border-[#291a10] rounded-xs shadow-sm -mt-1">
-                    <h2
-                      data-testid="my-role-name"
-                      className="font-heading text-2xl font-extrabold text-[#1f130b]"
-                    >
-                      {myRoleDef.name}
-                    </h2>
-                  </div>
-
-                  <p
-                    className={`mt-2 font-heading text-xs font-bold tracking-wide ${
-                      game.me.faction === 'wolves' ? 'text-[#841c1f]' : 'text-[#3f5920]'
-                    }`}
+                {!game.me.roleConfirmed ? (
+                  <BevelButton
+                    variant="moss"
+                    fullWidth
+                    onClick={() => {
+                      fxConfirm();
+                      onConfirmRole();
+                    }}
                   >
-                    {game.me.faction === 'wolves'
-                      ? 'Fazione Lupi · Anima Nera'
-                      : 'Fazione Villaggio · Anima Bianca'}
-                  </p>
-
-                  <p className="mt-2.5 text-base sm:text-lg text-[#24170e] leading-snug max-w-md mx-auto">
-                    {myRoleDef.description}
-                  </p>
-
-                  {game.me.fellowWolves.length > 0 && (
-                    <div className="mt-3 p-2.5 rounded border border-[#7c2224]/50 bg-[#eed0c5]/70 text-sm text-[#4f1314]">
-                      <p className="font-heading font-bold text-xs mb-1">Compagni nel Branco:</p>
-                      <p className="font-bold">
-                        {game.me.fellowWolves
-                          .map((w) => `${w.name} (${ROLE_DEFINITIONS[w.role].name})`)
-                          .join(' · ')}
-                      </p>
-                    </div>
-                  )}
-
-                  <OrnamentDivider />
-
-                  <p className="text-xs text-[#593f27] mb-3">
-                    Tieni nascosto lo schermo agli altri giocatori attorno al tavolo.
-                  </p>
-
-                  {!game.me.roleConfirmed ? (
-                    <BevelButton
-                      variant="moss"
-                      fullWidth
-                      onClick={() => {
-                        playConfirmSound();
-                        onConfirmRole();
-                      }}
-                    >
-                      Ho Capito
-                    </BevelButton>
-                  ) : (
-                    <div className="p-3 rounded border border-[#4a6629] bg-[#e2ebd1] text-[#263c12] font-heading text-sm font-bold">
-                      Pronto! In attesa degli altri ({game.progress.readyCount}/{game.progress.totalCount})
-                    </div>
-                  )}
-                </ParchmentPanel>
+                    Ho Capito
+                  </BevelButton>
+                ) : (
+                  <ParchmentPanel className="py-3">
+                    <ProgressTrack
+                      current={game.progress.readyCount}
+                      total={game.progress.totalCount}
+                      label="Giocatori pronti"
+                    />
+                  </ParchmentPanel>
+                )}
 
                 {game.me.isHost && (
                   <div className="flex justify-end">
-                    <BevelButton variant="parchment" size="sm" onClick={onHostAdvancePhase}>
+                    <BevelButton
+                      variant="parchment"
+                      size="sm"
+                      onClick={() => {
+                        fxTap();
+                        onHostAdvancePhase();
+                      }}
+                    >
                       <FastForward className="w-4 h-4" />
-                      Inizia subito Notte {game.round}
+                      Notte {game.round}
                     </BevelButton>
                   </div>
                 )}
@@ -278,11 +275,10 @@ export function GamePlayViews({
             {/* ================= SCREENS 4 & 5: NIGHT PHASE ================= */}
             {game.phase === 'NIGHT' && (
               <div className="animate-scroll-in space-y-3">
-                {/* Moon + Night Banner */}
                 <div className="relative rounded-md overflow-hidden border border-[#2f3556]">
                   <img
                     src="/assets/scenes/village-night-windows.png"
-                    alt="Villaggio immerso nella notte"
+                    alt="Villaggio notturno"
                     referrerPolicy="no-referrer"
                     className="w-full h-28 sm:h-32 object-cover object-center"
                   />
@@ -293,55 +289,49 @@ export function GamePlayViews({
                         Fase Notturna
                       </h1>
                       <p className="text-xs sm:text-sm text-[#c8cee6] font-heading">
-                        Notte {game.round} · Silenzio al tavolo
+                        Notte {game.round}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {/* Eliminated player quiet waiting view */}
                 {!game.me.alive ? (
-                  <ParchmentPanel className="text-center py-7">
+                  <ParchmentPanel className="text-center py-6 space-y-3">
                     <img
                       src="/assets/scenes/tombstone.png"
-                      alt="Lapide del villaggio"
+                      alt="Lapide"
                       referrerPolicy="no-referrer"
-                      className="w-20 h-20 object-contain mx-auto mb-3 mix-blend-multiply"
+                      className="w-20 h-20 object-contain mx-auto mix-blend-multiply"
                     />
-                    <h2 className="font-heading text-xl font-extrabold text-[#2a1a10]">
-                      Sei stato eliminato
-                    </h2>
-                    <p className="mt-2 text-base text-[#3d2a1c] max-w-sm mx-auto">
-                      Resta in silenzio e non rivelare la tua identità. I sopravvissuti stanno agendo nella notte...
-                    </p>
-                    <p className="mt-3 font-code text-xs font-bold text-[#5e442c]">
-                      Azioni completate: {game.progress.readyCount}/{game.progress.totalCount}
-                    </p>
+                    <h2 className="font-heading text-xl font-extrabold text-[#2a1a10]">Eliminato</h2>
+                    <p className="text-base text-[#3d2a1c]">Resta in silenzio fino all&apos;alba.</p>
+                    <ProgressTrack
+                      current={game.progress.readyCount}
+                      total={game.progress.totalCount}
+                      label="Notte in corso"
+                    />
                   </ParchmentPanel>
                 ) : game.me.hasActed ? (
-                  /* SCREEN 5: Action Registered / Waiting */
-                  <ParchmentPanel className="text-center py-6">
+                  <ParchmentPanel className="text-center py-6 space-y-4">
                     <h2
                       data-testid="night-waiting-title"
                       className="font-heading text-2xl font-extrabold text-[#1f140d]"
                     >
                       Azione registrata.
                     </h2>
-                    <p className="mt-2 text-base sm:text-lg text-[#382619] max-w-sm mx-auto leading-snug">
-                      Attendi che tutti i giocatori abbiano completato la loro azione...
-                    </p>
                     <img
                       src="/assets/scenes/hourglass.png"
-                      alt="Clessidra in attesa"
+                      alt="Clessidra"
                       referrerPolicy="no-referrer"
-                      className="w-20 h-24 object-contain mx-auto my-4 mix-blend-multiply"
+                      className="w-20 h-24 object-contain mx-auto mix-blend-multiply animate-float-slow"
                     />
-                    <p className="font-code text-sm font-bold text-[#5a3e25] tabular-nums">
-                      Giocatori pronti: {game.progress.readyCount} / {game.progress.totalCount}
-                    </p>
+                    <ProgressTrack
+                      current={game.progress.readyCount}
+                      total={game.progress.totalCount}
+                      label="In attesa del villaggio"
+                    />
                   </ParchmentPanel>
                 ) : (
-                  /* SCREEN 4: Active Night Choice */
                   <div className="space-y-3">
                     <p className="font-body text-lg sm:text-xl font-semibold text-[#f5e6c8] text-center leading-snug px-2">
                       {myRoleDef?.nightPrompt}
@@ -349,15 +339,14 @@ export function GamePlayViews({
 
                     {game.me.fellowWolves.length > 0 && myRoleDef?.nightAction === 'wolf_kill' && (
                       <p className="text-xs text-center text-[#e6b4a8]">
-                        Branco attivo:{' '}
+                        Branco:{' '}
                         {game.me.fellowWolves
                           .filter((w) => w.alive)
                           .map((w) => w.name)
-                          .join(', ') || 'Sei l’ultimo Lupo rimasto!'}
+                          .join(', ') || 'Solo tu'}
                       </p>
                     )}
 
-                    {/* Civetta asks about a Role presence */}
                     {myRoleDef?.nightAction === 'ask_role_presence' ? (
                       <ParchmentPanel>
                         <div className="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
@@ -369,7 +358,7 @@ export function GamePlayViews({
                                 key={rid}
                                 type="button"
                                 onClick={() => {
-                                  playClickSound();
+                                  fxSelect();
                                   setSelectedRoleQuery(rid);
                                 }}
                                 className={`min-h-[48px] px-2.5 py-2 rounded text-left flex items-center justify-between gap-2 cursor-pointer ${
@@ -391,23 +380,25 @@ export function GamePlayViews({
                         </div>
                       </ParchmentPanel>
                     ) : !hasActiveNightPower ? (
-                      /* Passive role decoy night confirmation so neighbors cannot tell who is active */
                       <ParchmentPanel className="text-center py-5">
                         {myRoleDef && (
                           <RolePortrait roleId={myRoleDef.id} className="w-36 h-24 mx-auto mb-3" />
                         )}
-                        <p className="text-base text-[#2d1e14] mb-4 max-w-sm mx-auto">
-                          Tocca <strong>Conferma</strong> per continuare a dormire. Tutti i giocatori toccano lo schermo di notte per mantenere il segreto al tavolo.
+                        <p className="text-base text-[#3b291a] mb-4">
+                          Tieni nascosto lo schermo e conferma.
                         </p>
                         <BevelButton variant="moss" fullWidth onClick={handleConfirmNight}>
                           Conferma
                         </BevelButton>
                       </ParchmentPanel>
                     ) : (
-                      /* Player Radio List matching Mockup Screen 4 */
                       <ParchmentPanel>
-                        <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5" role="radiogroup" aria-label="Seleziona un giocatore">
-                          {nightTargets.map((pl) => {
+                        <div
+                          className="space-y-2 max-h-80 overflow-y-auto pr-0.5"
+                          role="radiogroup"
+                          aria-label="Seleziona un giocatore"
+                        >
+                          {nightTargets.map((pl, idx) => {
                             const selected = selectedTargetId === pl.id;
                             return (
                               <button
@@ -415,11 +406,12 @@ export function GamePlayViews({
                                 type="button"
                                 role="radio"
                                 aria-checked={selected}
+                                style={{ animationDelay: `${Math.min(idx * 35, 240)}ms` }}
                                 onClick={() => {
-                                  playClickSound();
+                                  fxSelect();
                                   setSelectedTargetId(pl.id);
                                 }}
-                                className={`w-full min-h-[54px] px-3 py-2 rounded flex items-center justify-between gap-3 text-left cursor-pointer transition-colors ${
+                                className={`animate-row-in w-full min-h-[54px] px-3 py-2 rounded flex items-center justify-between gap-3 text-left cursor-pointer ${
                                   selected ? 'parchment-row-selected' : 'parchment-row hover:brightness-105'
                                 }`}
                               >
@@ -447,7 +439,7 @@ export function GamePlayViews({
                           </BevelButton>
                           {myRoleDef?.allowSkip && (
                             <BevelButton variant="stone" size="md" fullWidth onClick={handleSkipNight}>
-                              Non usare il potere stanotte
+                              Passa
                             </BevelButton>
                           )}
                         </div>
@@ -458,7 +450,14 @@ export function GamePlayViews({
 
                 {game.me.isHost && (
                   <div className="flex justify-end pt-1">
-                    <BevelButton variant="parchment" size="sm" onClick={onHostAdvancePhase}>
+                    <BevelButton
+                      variant="parchment"
+                      size="sm"
+                      onClick={() => {
+                        fxTap();
+                        onHostAdvancePhase();
+                      }}
+                    >
                       <FastForward className="w-4 h-4" />
                       Chiudi Notte ({game.progress.readyCount}/{game.progress.totalCount})
                     </BevelButton>
@@ -470,11 +469,11 @@ export function GamePlayViews({
             {/* ================= KAMIKAZE REVENGE ================= */}
             {game.phase === 'KAMIKAZE_REVENGE' && game.kamikazeContext && (
               <div className="animate-scroll-in space-y-4">
-                <RibbonBanner title="Vendetta del Kamikaze" variant="crimson" />
+                <RibbonBanner title="Kamikaze" variant="crimson" />
                 {game.me.id === game.kamikazeContext.kamikazePlayerId ? (
                   <ParchmentPanel>
                     <p className="font-heading text-base font-extrabold text-[#7d1b1e] text-center mb-3">
-                      Sei stato eliminato! Scegli chi trascinare con te prima di cadere:
+                      Chi trascini con te?
                     </p>
                     <div className="space-y-2 max-h-72 overflow-y-auto">
                       {alivePlayers.map((pl) => {
@@ -484,7 +483,7 @@ export function GamePlayViews({
                             key={pl.id}
                             type="button"
                             onClick={() => {
-                              playClickSound();
+                              fxSelect();
                               setSelectedTargetId(pl.id);
                             }}
                             className={`w-full min-h-[52px] px-3 py-2 rounded flex items-center justify-between gap-3 cursor-pointer ${
@@ -507,18 +506,18 @@ export function GamePlayViews({
                         disabled={!selectedTargetId}
                         onClick={handleConfirmKamikaze}
                       >
-                        Trascina con me
+                        Elimina con me
                       </BevelButton>
                     </div>
                   </ParchmentPanel>
                 ) : (
                   <ParchmentPanel className="text-center py-6">
-                    <Flame className="w-12 h-12 text-[#8d2022] mx-auto mb-2" />
+                    <Flame className="w-12 h-12 text-[#8d2022] mx-auto mb-2 animate-float-slow" />
                     <h2 className="font-heading text-xl font-extrabold text-[#1f140d]">
-                      Il Kamikaze sta scegliendo...
+                      Vendetta in corso...
                     </h2>
-                    <p className="mt-2 text-base text-[#3b281a]">
-                      {game.kamikazeContext.kamikazePlayerName} è caduto e sta decidendo chi portare con sé.
+                    <p className="mt-1.5 text-base text-[#3b281a]">
+                      {game.kamikazeContext.kamikazePlayerName} sta scegliendo il suo bersaglio.
                     </p>
                   </ParchmentPanel>
                 )}
@@ -528,11 +527,10 @@ export function GamePlayViews({
             {/* ================= SCREEN 6: DAWN & DAY DISCUSSION ================= */}
             {game.phase === 'DAWN_DAY' && (
               <div className="animate-scroll-in space-y-3">
-                {/* Sun + Day Village Banner */}
                 <div className="relative rounded-md overflow-hidden border border-[#5d709d]">
                   <img
                     src="/assets/scenes/village-day-roofs.png"
-                    alt="Il villaggio all'alba"
+                    alt="Villaggio all'alba"
                     referrerPolicy="no-referrer"
                     className="w-full h-32 object-cover object-bottom"
                   />
@@ -546,72 +544,68 @@ export function GamePlayViews({
                   </div>
                 </div>
 
-                {/* Torn Parchment Dawn Announcement */}
                 <ParchmentPanel className="text-center">
                   <h2 className="font-body italic text-2xl sm:text-[26px] font-bold text-[#1f140d]">
                     Il villaggio si risveglia...
                   </h2>
 
                   {game.lastDawnReport && game.lastDawnReport.eliminatedNames.length > 0 ? (
-                    <div className="my-3">
+                    <div className="my-3 animate-pop-in">
                       <img
                         src="/assets/scenes/tombstone.png"
-                        alt="Lapide del caduto"
+                        alt="Lapide"
                         referrerPolicy="no-referrer"
                         className="w-24 h-24 object-contain mx-auto mb-2 mix-blend-multiply"
                       />
-                      <p className="text-base text-[#3b281a]">
-                        {game.lastDawnReport.eliminatedNames.length === 1
-                          ? 'Durante la notte è stato eliminato:'
-                          : 'Durante la notte sono stati eliminati:'}
-                      </p>
+                      <p className="text-sm text-[#4a3523]">Eliminato nella notte</p>
                       <p
                         data-testid="dawn-victims"
-                        className="font-heading text-2xl sm:text-3xl font-extrabold text-[#7d1c1f] mt-1"
+                        className="font-heading text-2xl sm:text-3xl font-extrabold text-[#7d1c1f] mt-0.5"
                       >
                         {game.lastDawnReport.eliminatedNames.join(', ')}
                       </p>
                     </div>
                   ) : (
-                    <div className="my-4 py-3 px-4 rounded border border-[#567031]/50 bg-[#e6efd7]">
-                      <Shield className="w-9 h-9 text-[#3b5b1c] mx-auto mb-1.5" />
+                    <div className="my-4 py-3.5 px-4 rounded border border-[#567031]/50 bg-[#e6efd7] animate-pop-in">
+                      <Shield className="w-9 h-9 text-[#3b5b1c] mx-auto mb-1" />
                       <p className="font-heading text-lg font-extrabold text-[#253b10]">
-                        Nessuno è stato eliminato stanotte!
+                        Notte silenziosa · Nessuna vittima
                       </p>
                     </div>
                   )}
 
                   {game.lastDawnReport?.revivedNames && game.lastDawnReport.revivedNames.length > 0 && (
                     <div className="my-2 p-2.5 rounded border border-[#b57a22]/60 bg-[#f7e7be] text-sm font-bold text-[#5e3809]">
-                      La Fenice {game.lastDawnReport.revivedNames.join(', ')} è rinata dalle ceneri!
+                      Fenice rinata: {game.lastDawnReport.revivedNames.join(', ')}
                     </div>
                   )}
 
                   {game.lastDawnReport?.mattoCancelledNight && (
                     <p className="text-sm font-bold text-[#6b3416] mt-1">
-                      La caduta del Matto ha annullato tutti gli altri poteri della notte.
+                      Il Matto ha annullato i poteri della notte.
                     </p>
                   )}
 
-                  {/* Private Night Vision (tap-to-reveal so table neighbors don't see it accidentally!) */}
+                  {/* Private Night Vision (tap-to-reveal with heartbeat haptic) */}
                   {latestRoundNotices.length > 0 && (
                     <div className="mt-3 text-left">
                       <button
                         type="button"
                         onClick={() => {
-                          playClickSound();
+                          if (!revealPrivateVision) fxRevealSecret();
+                          else fxTap();
                           setRevealPrivateVision((v) => !v);
                         }}
-                        className="w-full min-h-[44px] px-3 py-2 rounded border-2 border-[#4d3520] bg-[#d8b882] text-[#1f130b] font-heading text-sm font-bold flex items-center justify-between cursor-pointer"
+                        className="w-full min-h-[44px] px-3 py-2 rounded border-2 border-[#4d3520] bg-[#d8b882] text-[#1f130b] font-heading text-sm font-bold flex items-center justify-between cursor-pointer active:scale-[0.99] transition-transform"
                       >
                         <span className="inline-flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-[#741f21]" />
-                          Esito segreto della tua notte ({latestRoundNotices.length})
+                          Esito segreto ({latestRoundNotices.length})
                         </span>
                         {revealPrivateVision ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                       {revealPrivateVision && (
-                        <div className="mt-2 space-y-2">
+                        <div className="mt-2 space-y-2 animate-scroll-in">
                           {latestRoundNotices.map((notice) => (
                             <div
                               key={notice.id}
@@ -634,8 +628,8 @@ export function GamePlayViews({
 
                   <OrnamentDivider />
 
-                  <p className="text-base font-semibold text-[#2d1e14] mb-4">
-                    Discutete liberamente a voce al tavolo per smascherare i Lupi!
+                  <p className="font-heading text-sm font-bold text-[#3f2b1b] mb-3.5">
+                    Discutete a voce al tavolo
                   </p>
 
                   {game.me.isHost ? (
@@ -643,7 +637,7 @@ export function GamePlayViews({
                       variant="moss"
                       fullWidth
                       onClick={() => {
-                        playConfirmSound();
+                        fxConfirm();
                         onHostAdvancePhase();
                       }}
                     >
@@ -654,15 +648,15 @@ export function GamePlayViews({
                       variant="moss"
                       fullWidth
                       onClick={() => {
-                        playClickSound();
+                        fxTap();
                         onDayReady();
                       }}
                     >
-                      Continua (Pronto a votare)
+                      Continua
                     </BevelButton>
                   ) : (
-                    <div className="p-3 rounded border border-[#5f4931]/50 bg-[#eedcb9] font-heading text-sm font-bold text-[#3b2919]">
-                      In attesa che l&apos;Host apra la votazione...
+                    <div className="p-2.5 rounded border border-[#5f4931]/50 bg-[#eedcb9] font-heading text-xs font-bold text-[#3b2919]">
+                      In attesa del voto...
                     </div>
                   )}
                 </ParchmentPanel>
@@ -675,32 +669,31 @@ export function GamePlayViews({
                 <WoodenSignBanner title="Votazione" />
 
                 {!game.me.alive ? (
-                  <ParchmentPanel className="text-center py-6">
-                    <Skull className="w-10 h-10 text-[#5b3d25] mx-auto mb-2" />
-                    <h2 className="font-heading text-xl font-extrabold text-[#1f140d]">
-                      Votazione in corso
-                    </h2>
-                    <p className="mt-2 text-base text-[#3b281a]">
-                      I giocatori vivi stanno votando chi mandare al rogo ({game.progress.readyCount}/{game.progress.totalCount}).
-                    </p>
+                  <ParchmentPanel className="text-center py-6 space-y-3">
+                    <Skull className="w-10 h-10 text-[#5b3d25] mx-auto" />
+                    <h2 className="font-heading text-xl font-extrabold text-[#1f140d]">Rogo in corso</h2>
+                    <ProgressTrack
+                      current={game.progress.readyCount}
+                      total={game.progress.totalCount}
+                      label="Voti espressi"
+                    />
                   </ParchmentPanel>
                 ) : game.me.hasActed ? (
-                  <ParchmentPanel className="text-center py-6">
+                  <ParchmentPanel className="text-center py-6 space-y-4">
                     <h2 className="font-heading text-2xl font-extrabold text-[#1f140d]">
                       Voto registrato!
                     </h2>
-                    <p className="mt-2 text-base text-[#382619]">
-                      Attendi che tutti i sopravvissuti esprimano il proprio voto...
-                    </p>
                     <img
                       src="/assets/scenes/hourglass.png"
                       alt="Clessidra"
                       referrerPolicy="no-referrer"
-                      className="w-18 h-22 object-contain mx-auto my-3 mix-blend-multiply"
+                      className="w-18 h-22 object-contain mx-auto mix-blend-multiply animate-float-slow"
                     />
-                    <p className="font-code text-sm font-bold text-[#5a3e25] tabular-nums">
-                      Voti espressi: {game.progress.readyCount} / {game.progress.totalCount}
-                    </p>
+                    <ProgressTrack
+                      current={game.progress.readyCount}
+                      total={game.progress.totalCount}
+                      label="Voti espressi"
+                    />
                   </ParchmentPanel>
                 ) : (
                   <ParchmentPanel>
@@ -708,22 +701,24 @@ export function GamePlayViews({
                       Chi vuoi eliminare?
                     </h2>
 
-                    {/* Optional once-per-game Sindaco special power */}
                     {game.me.role === 'sindaco' && !game.me.mayorPowerUsed && (
                       <div className="mb-3 p-2.5 rounded border border-[#7c5c28] bg-[#f4e4bc]">
                         <p className="font-heading text-xs font-extrabold text-[#4c300f] mb-1.5">
-                          Potere del Sindaco (1 volta a partita):
+                          Potere Sindaco (1 uso)
                         </p>
                         <div className="grid grid-cols-3 gap-1.5">
                           {[
                             { id: 'none', label: 'Normale' },
                             { id: 'double', label: 'Voto x2' },
-                            { id: 'veto', label: 'Annulla Rogo' },
+                            { id: 'veto', label: 'Annulla' },
                           ].map((opt) => (
                             <button
                               key={opt.id}
                               type="button"
-                              onClick={() => setMayorPower(opt.id as 'none' | 'veto' | 'double')}
+                              onClick={() => {
+                                fxSelect();
+                                setMayorPower(opt.id as 'none' | 'veto' | 'double');
+                              }}
                               className={`min-h-[38px] px-2 rounded text-xs font-heading font-bold border cursor-pointer ${
                                 mayorPower === opt.id
                                   ? 'bg-[#6b1e20] text-[#f8ebd0] border-[#2e0c0d]'
@@ -738,8 +733,12 @@ export function GamePlayViews({
                     )}
 
                     {mayorPower !== 'veto' && (
-                      <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5" role="radiogroup" aria-label="Vota chi eliminare">
-                        {voteTargets.map((pl) => {
+                      <div
+                        className="space-y-2 max-h-80 overflow-y-auto pr-0.5"
+                        role="radiogroup"
+                        aria-label="Vota chi eliminare"
+                      >
+                        {voteTargets.map((pl, idx) => {
                           const selected = selectedTargetId === pl.id;
                           return (
                             <button
@@ -747,11 +746,12 @@ export function GamePlayViews({
                               type="button"
                               role="radio"
                               aria-checked={selected}
+                              style={{ animationDelay: `${Math.min(idx * 35, 240)}ms` }}
                               onClick={() => {
-                                playClickSound();
+                                fxSelect();
                                 setSelectedTargetId(pl.id);
                               }}
-                              className={`w-full min-h-[54px] px-3 py-2 rounded flex items-center justify-between gap-3 text-left cursor-pointer ${
+                              className={`animate-row-in w-full min-h-[54px] px-3 py-2 rounded flex items-center justify-between gap-3 text-left cursor-pointer ${
                                 selected ? 'parchment-row-selected' : 'parchment-row hover:brightness-105'
                               }`}
                             >
@@ -783,9 +783,16 @@ export function GamePlayViews({
 
                 {game.me.isHost && (
                   <div className="flex justify-end">
-                    <BevelButton variant="parchment" size="sm" onClick={onHostAdvancePhase}>
+                    <BevelButton
+                      variant="parchment"
+                      size="sm"
+                      onClick={() => {
+                        fxTap();
+                        onHostAdvancePhase();
+                      }}
+                    >
                       <FastForward className="w-4 h-4" />
-                      Chiudi Votazione ({game.progress.readyCount}/{game.progress.totalCount})
+                      Chiudi ({game.progress.readyCount}/{game.progress.totalCount})
                     </BevelButton>
                   </div>
                 )}
@@ -799,40 +806,41 @@ export function GamePlayViews({
 
                 <ParchmentPanel className="text-center">
                   {game.lastVoteReport.eliminatedName ? (
-                    <>
-                      <Flame className="w-11 h-11 text-[#8f2422] mx-auto mb-1.5" />
-                      <p className="text-base text-[#3b281a]">Il villaggio ha condannato al rogo:</p>
+                    <div className="animate-pop-in">
+                      <Flame className="w-11 h-11 text-[#8f2422] mx-auto mb-1" />
+                      <p className="text-sm text-[#4a3523]">Mandato al rogo</p>
                       <h2
                         data-testid="vote-eliminated-name"
-                        className="font-heading text-3xl font-extrabold text-[#7b1b1e] mt-1"
+                        className="font-heading text-3xl font-extrabold text-[#7b1b1e] mt-0.5"
                       >
                         {game.lastVoteReport.eliminatedName}
                       </h2>
-                    </>
+                    </div>
                   ) : (
-                    <>
-                      <Shield className="w-10 h-10 text-[#3f5b1e] mx-auto mb-1.5" />
+                    <div className="animate-pop-in">
+                      <Shield className="w-10 h-10 text-[#3f5b1e] mx-auto mb-1" />
                       <h2 className="font-heading text-xl font-extrabold text-[#243910]">
-                        Nessuno al Rogo
+                        {game.lastVoteReport.mayorVetoed ? 'Rogo Annullato' : 'Parità · Nessuno al Rogo'}
                       </h2>
-                    </>
+                    </div>
                   )}
-                  <p className="mt-2 text-base text-[#2f2014]">{game.lastVoteReport.summaryText}</p>
 
                   {game.lastVoteReport.tally.length > 0 && (
-                    <div className="mt-4 text-left space-y-1.5">
-                      <p className="font-heading text-xs font-extrabold text-[#5a3f26] uppercase tracking-wider">
-                        Conteggio Voti
-                      </p>
+                    <div className="mt-4 text-left space-y-2">
                       {game.lastVoteReport.tally.map((row) => (
-                        <div
-                          key={row.playerId}
-                          className="parchment-row rounded px-3 py-1.5 flex items-center justify-between text-base font-bold text-[#1f140d]"
-                        >
-                          <span>{row.playerName}</span>
-                          <span className="font-code text-sm text-[#6b1e20]">
-                            {row.votes} {row.votes === 1 ? 'voto' : 'voti'}
-                          </span>
+                        <div key={row.playerId} className="parchment-row rounded px-3 py-2 space-y-1">
+                          <div className="flex items-center justify-between text-base font-bold text-[#1f140d]">
+                            <span>{row.playerName}</span>
+                            <span className="font-code text-sm text-[#6b1e20] tabular-nums">
+                              {row.votes}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-xs bg-[#cbb082] overflow-hidden">
+                            <div
+                              className="h-full w-full origin-left bg-[#7d2224] transition-transform duration-300"
+                              style={{ transform: `scaleX(${row.votes / maxTallyVotes})` }}
+                            />
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -845,15 +853,15 @@ export function GamePlayViews({
                       variant="crimson"
                       fullWidth
                       onClick={() => {
-                        playConfirmSound();
+                        fxConfirm();
                         onHostAdvancePhase();
                       }}
                     >
                       Inizia Notte {game.round + 1}
                     </BevelButton>
                   ) : (
-                    <p className="font-heading text-sm font-bold text-[#4e3823]">
-                      In attesa che l&apos;Host faccia scendere la notte...
+                    <p className="font-heading text-xs font-bold text-[#4e3823]">
+                      Attendi la prossima notte...
                     </p>
                   )}
                 </ParchmentPanel>
@@ -880,7 +888,7 @@ export function GamePlayViews({
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#111424]/85 via-transparent to-transparent flex items-end justify-center pb-2.5 px-3">
                     <div
-                      className={`px-6 py-1.5 rounded-xs border-2 shadow-lg ${
+                      className={`px-6 py-1.5 rounded-xs border-2 shadow-lg animate-pop-in ${
                         game.winner === 'wolves'
                           ? 'bg-gradient-to-b from-[#eed49d] to-[#cda35e] border-[#29190d] text-[#6d1719]'
                           : 'bg-gradient-to-b from-[#eed49d] to-[#cda35e] border-[#29190d] text-[#284512]'
@@ -897,21 +905,16 @@ export function GamePlayViews({
                 </div>
 
                 <ParchmentPanel>
-                  {game.winReason && (
-                    <p className="text-center text-base font-semibold text-[#2d1e14] mb-3">
-                      {game.winReason}
-                    </p>
-                  )}
-
-                  <h3 className="font-heading text-base font-extrabold text-[#1f140d] text-center mb-2">
+                  <h3 className="font-heading text-base font-extrabold text-[#1f140d] text-center mb-2.5">
                     Ruoli della Partita
                   </h3>
 
                   <ul className="space-y-1.5" data-testid="gameover-roles-list">
-                    {game.players.map((pl) => (
+                    {game.players.map((pl, idx) => (
                       <li
                         key={pl.id}
-                        className="parchment-row rounded px-2.5 py-2 flex items-center justify-between gap-2"
+                        style={{ animationDelay: `${Math.min(idx * 35, 280)}ms` }}
+                        className="parchment-row animate-row-in rounded px-2.5 py-2 flex items-center justify-between gap-2"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <VillagerAvatar index={pl.avatarIndex} name={pl.name} dead={!pl.alive} size="sm" />
@@ -939,7 +942,7 @@ export function GamePlayViews({
                         size="md"
                         fullWidth
                         onClick={() => {
-                          playConfirmSound();
+                          fxConfirm();
                           onHostRematch();
                         }}
                       >
@@ -948,11 +951,19 @@ export function GamePlayViews({
                       </BevelButton>
                     ) : (
                       <div className="min-h-[44px] px-3 rounded border border-[#6c5133]/50 bg-[#ecd9b4] flex items-center justify-center text-xs font-heading font-bold text-[#4a3320] text-center">
-                        L&apos;Host può avviare una nuova partita
+                        Attendi nuova partita
                       </div>
                     )}
-                    <BevelButton variant="stone" size="md" fullWidth onClick={onLeaveRoom}>
-                      Torna alla Home
+                    <BevelButton
+                      variant="stone"
+                      size="md"
+                      fullWidth
+                      onClick={() => {
+                        fxTap();
+                        onLeaveRoom();
+                      }}
+                    >
+                      Home
                     </BevelButton>
                   </div>
                 </ParchmentPanel>
@@ -961,15 +972,15 @@ export function GamePlayViews({
           </GothicCardShell>
         </section>
 
-        {/* Desktop Companion Panel: Live Village Status & Secrets Log (no chat, pure tabletop overview) */}
-        <aside className="hidden lg:block lg:col-span-5 space-y-4">
+        {/* Quiet Desktop Village Overview */}
+        <aside className="hidden lg:block lg:col-span-5">
           <GothicCardShell theme={isDayTheme ? 'day' : 'night'} className="p-5">
-            <h2 className="font-heading text-lg font-extrabold text-[#f2dfb6] mb-1">
-              Stato del Villaggio
-            </h2>
-            <p className="text-sm text-[#c2c8e0] mb-3">
-              Vivi: {alivePlayers.length} su {game.players.length} · Giorno {game.round}
-            </p>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-heading text-lg font-extrabold text-[#f2dfb6]">Villaggio</h2>
+              <span className="font-code text-xs text-[#c2c8e0] tabular-nums">
+                {alivePlayers.length}/{game.players.length} vivi
+              </span>
+            </div>
 
             <ParchmentPanel>
               <ul className="space-y-1.5">
@@ -979,7 +990,7 @@ export function GamePlayViews({
                     className={`rounded px-2.5 py-1.5 flex items-center justify-between gap-2 border ${
                       pl.alive
                         ? 'parchment-row'
-                        : 'bg-[#cbb691]/60 border-[#7b6346]/40 opacity-70'
+                        : 'bg-[#cbb691]/60 border-[#7b6346]/40 opacity-65'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -995,28 +1006,17 @@ export function GamePlayViews({
                     </div>
                     <span className="font-heading text-xs font-bold text-[#4a3520] shrink-0">
                       {!pl.alive
-                        ? 'Eliminato'
+                        ? 'Caduto'
                         : game.phase === 'NIGHT' || game.phase === 'VOTING' || game.phase === 'ROLE_REVEAL'
                           ? pl.hasActed
                             ? 'Pronto'
-                            : 'In attesa'
+                            : '···'
                           : 'Vivo'}
                     </span>
                   </li>
                 ))}
               </ul>
             </ParchmentPanel>
-
-            {game.me.privateNotices.length > 0 && (
-              <div className="mt-4">
-                <p className="font-heading text-sm font-bold text-[#ead7b0] mb-2">
-                  Diario Segreto (Solo tu)
-                </p>
-                <div className="p-3 rounded border border-[#454d75] bg-[#161a2e]/85 text-xs text-[#cfd4e8]">
-                  Apri &ldquo;Il mio Ruolo&rdquo; in alto per consultare le tue visioni in privato lontano dagli sguardi al tavolo.
-                </div>
-              </div>
-            )}
           </GothicCardShell>
         </aside>
       </div>
@@ -1030,7 +1030,7 @@ export function GamePlayViews({
           className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
         >
           <GothicCardShell className="w-full max-w-md p-4 sm:p-5 animate-scroll-in">
-            <RibbonBanner title="Il tuo Ruolo Segreto" />
+            <RibbonBanner title="Il tuo Ruolo" />
             <ParchmentPanel className="mt-3 text-center">
               <RolePortrait roleId={myRoleDef.id} hero className="w-full max-w-[230px] h-40 mx-auto mb-3" />
               <h2 className="font-heading text-2xl font-extrabold text-[#1f140d]">{myRoleDef.name}</h2>
@@ -1039,35 +1039,36 @@ export function GamePlayViews({
                   game.me.faction === 'wolves' ? 'text-[#841c1f]' : 'text-[#3c571f]'
                 }`}
               >
-                {game.me.faction === 'wolves' ? 'Fazione Lupi · Anima Nera' : 'Villaggio · Anima Bianca'}
+                {game.me.faction === 'wolves' ? 'Lupi · Anima Nera' : 'Villaggio · Anima Bianca'}
               </p>
               <p className="mt-2 text-base text-[#2b1d13] leading-snug">{myRoleDef.description}</p>
 
-              {game.me.fellowWolves.length > 0 && (
-                <div className="mt-3 p-2.5 rounded border border-[#7c2224]/50 bg-[#eed0c5]/70 text-sm text-[#4f1314]">
-                  <strong>Branco:</strong>{' '}
-                  {game.me.fellowWolves
-                    .map((w) => `${w.name} (${ROLE_DEFINITIONS[w.role].name})`)
-                    .join(' · ')}
-                </div>
+              {fellowWolvesText && (
+                <p className="mt-2.5 p-2 rounded border border-[#7c2224]/50 bg-[#eed0c5]/70 text-sm font-bold text-[#4f1314]">
+                  Branco: {fellowWolvesText}
+                </p>
               )}
 
               {game.me.privateNotices.length > 0 && (
                 <div className="mt-3 text-left space-y-1.5 max-h-40 overflow-y-auto">
-                  <p className="font-heading text-xs font-extrabold text-[#5a3e24]">
-                    Esiti delle notti precedenti:
-                  </p>
                   {game.me.privateNotices.map((n) => (
                     <div key={n.id} className="p-2 rounded bg-[#f4e6c7] border border-[#846741]/50 text-xs text-[#24170e]">
-                      <strong>Notte {n.round} — {n.title}:</strong> {n.message}
+                      <strong>N{n.round} · {n.title}:</strong> {n.message}
                     </div>
                   ))}
                 </div>
               )}
 
               <div className="mt-4">
-                <BevelButton variant="moss" fullWidth onClick={() => setShowRolePeek(false)}>
-                  Nascondi Schermo
+                <BevelButton
+                  variant="moss"
+                  fullWidth
+                  onClick={() => {
+                    fxCardFlip();
+                    setShowRolePeek(false);
+                  }}
+                >
+                  Nascondi
                 </BevelButton>
               </div>
             </ParchmentPanel>

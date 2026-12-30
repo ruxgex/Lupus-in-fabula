@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Volume2, VolumeX, ArrowLeft, BookOpen, Users, ShieldAlert } from 'lucide-react';
-import { BevelButton, GothicCardShell, OrnamentDivider, ParchmentPanel, RibbonBanner } from './GothicPrimitives';
-import { isSoundEnabled, playClickSound, setSoundEnabled } from '../lib/sound';
+import { Volume2, VolumeX, ArrowLeft, Smartphone, QrCode, Mic, Sparkles, ChevronRight } from 'lucide-react';
+import { ROLE_DEFINITIONS, type RoleId } from '../game/roles';
+import { BevelButton, GothicCardShell, ParchmentPanel, RolePortrait } from './GothicPrimitives';
+import {
+  fxCardFlip,
+  fxError,
+  fxTap,
+  isHapticsEnabled,
+  isSoundEnabled,
+  setHapticsEnabled,
+  setSoundEnabled,
+} from '../lib/feedback';
 
 interface HomeViewProps {
   initialRoomCode?: string;
@@ -12,6 +21,8 @@ interface HomeViewProps {
   onOpenRules: () => void;
   onClearError: () => void;
 }
+
+const SPOTLIGHT_ROLES: RoleId[] = ['veggente', 'lupo_mannaro', 'guardia', 'vampiro', 'kamikaze'];
 
 export function HomeView({
   initialRoomCode = '',
@@ -26,7 +37,10 @@ export function HomeView({
   const [playerName, setPlayerName] = useState('');
   const [roomCode, setRoomCode] = useState(initialRoomCode.toUpperCase());
   const [localError, setLocalError] = useState<string | null>(null);
+  const [shakeKey, setShakeKey] = useState(0);
   const [muted, setMuted] = useState(!isSoundEnabled());
+  const [hapticsOn, setHapticsOn] = useState(isHapticsEnabled());
+  const [spotlightIdx, setSpotlightIdx] = useState(0);
 
   useEffect(() => {
     if (initialRoomCode) {
@@ -36,21 +50,34 @@ export function HomeView({
   }, [initialRoomCode]);
 
   const toggleSound = () => {
-    const nextEnabled = muted;
-    setSoundEnabled(nextEnabled);
-    setMuted(!nextEnabled);
-    if (nextEnabled) playClickSound();
+    const next = muted;
+    setSoundEnabled(next);
+    setMuted(!next);
+    if (next) fxTap();
+  };
+
+  const toggleHaptics = () => {
+    const next = !hapticsOn;
+    setHapticsEnabled(next);
+    setHapticsOn(next);
+    fxTap();
+  };
+
+  const triggerError = (msg: string) => {
+    setLocalError(msg);
+    setShakeKey((k) => k + 1);
+    fxError();
   };
 
   const handleSubmitCreate = (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = playerName.trim();
     if (cleaned.length < 2) {
-      setLocalError('Inserisci il tuo nome (almeno 2 caratteri).');
+      triggerError('Inserisci almeno 2 caratteri.');
       return;
     }
     setLocalError(null);
-    playClickSound();
+    fxTap();
     onCreateRoom(cleaned);
   };
 
@@ -59,40 +86,60 @@ export function HomeView({
     const cleanedName = playerName.trim();
     const cleanedCode = roomCode.trim().toUpperCase();
     if (cleanedCode.length < 4) {
-      setLocalError('Inserisci il codice partita (es. AB7K92).');
+      triggerError('Codice non valido.');
       return;
     }
     if (cleanedName.length < 2) {
-      setLocalError('Inserisci il tuo nome (almeno 2 caratteri).');
+      triggerError('Inserisci almeno 2 caratteri.');
       return;
     }
     setLocalError(null);
-    playClickSound();
+    fxTap();
     onJoinRoom(cleanedCode, cleanedName);
   };
 
   const activeError = localError || errorMessage;
+  const spotlightRole = ROLE_DEFINITIONS[SPOTLIGHT_ROLES[spotlightIdx]];
 
   return (
-    <main className="min-h-screen gothic-sky-bg flex flex-col items-center justify-center p-3 sm:p-6">
+    <main className="relative z-10 min-h-screen flex flex-col items-center justify-center p-3 sm:p-6">
       <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Main Mobile-First Gothic Title Card (matches Mockup Screen 1) */}
+        {/* Primary Gothic Title Screen */}
         <section className="lg:col-span-6 flex">
           <GothicCardShell className="w-full flex flex-col justify-between min-h-[600px] sm:min-h-[640px]">
-            {/* Atmospheric Moonlit Title & Wolf Illustration */}
             <div className="relative pt-6 px-5 pb-3 flex flex-col items-center">
-              {/* Sound toggle in top-right */}
-              <button
-                type="button"
-                onClick={toggleSound}
-                aria-label={muted ? 'Attiva suoni' : 'Disattiva suoni'}
-                className="absolute top-3.5 right-3.5 min-w-[44px] min-h-[44px] rounded-md border border-[#495179] bg-[#161a2e]/85 text-[#e6d3ad] hover:text-white flex items-center justify-center cursor-pointer z-20"
-              >
-                {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-              </button>
+              {/* Subtle Audio + Haptics controls */}
+              <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5 z-20">
+                <button
+                  type="button"
+                  onClick={toggleHaptics}
+                  aria-label={hapticsOn ? 'Disattiva vibrazione' : 'Attiva vibrazione'}
+                  title={hapticsOn ? 'Vibrazione attiva' : 'Vibrazione disattivata'}
+                  className={`min-w-[40px] min-h-[40px] rounded-md border flex items-center justify-center cursor-pointer transition-colors ${
+                    hapticsOn
+                      ? 'border-[#5a638e] bg-[#1b2038]/90 text-[#eed8a6]'
+                      : 'border-[#3a4060] bg-[#131628]/80 text-[#757c9e]'
+                  }`}
+                >
+                  <Smartphone className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  aria-label={muted ? 'Attiva suoni' : 'Disattiva suoni'}
+                  title={muted ? 'Audio disattivato' : 'Audio attivo'}
+                  className={`min-w-[40px] min-h-[40px] rounded-md border flex items-center justify-center cursor-pointer transition-colors ${
+                    !muted
+                      ? 'border-[#5a638e] bg-[#1b2038]/90 text-[#eed8a6]'
+                      : 'border-[#3a4060] bg-[#131628]/80 text-[#757c9e]'
+                  }`}
+                >
+                  {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                </button>
+              </div>
 
-              {/* Bespoke Title Lockup matching Mockup 1 */}
-              <div className="text-center select-none z-10 mt-1">
+              {/* Title Lockup */}
+              <div className="text-center select-none z-10 mt-2">
                 <h1 className="font-display text-4xl sm:text-[42px] font-black leading-[1.06] text-[#f3d48c] drop-shadow-[0_4px_0_#19100a] tracking-wide">
                   Lupus
                   <span className="block text-[34px] sm:text-[38px]">in Fabula</span>
@@ -107,11 +154,11 @@ export function HomeView({
                 </div>
               </div>
 
-              {/* Howling wolf + moon + dark gothic village scene */}
-              <div className="relative w-full mt-3 rounded-md overflow-hidden border-2 border-[#2d3250] shadow-[0_10px_28px_rgba(0,0,0,0.65)]">
+              {/* Howling wolf + moon illustration */}
+              <div className="relative w-full mt-4 rounded-md overflow-hidden border-2 border-[#2d3250] shadow-[0_12px_30px_rgba(0,0,0,0.68)]">
                 <img
                   src="/assets/scenes/wolf-moon-victory.png"
-                  alt="Lupo che ulula alla luna piena sopra un villaggio gotico"
+                  alt="Lupo che ulula alla luna piena"
                   referrerPolicy="no-referrer"
                   className="w-full h-44 sm:h-48 object-cover object-center scale-[1.18] translate-y-1"
                 />
@@ -122,7 +169,7 @@ export function HomeView({
               </div>
             </div>
 
-            {/* Interactive Menu or Create/Join Parchment Form */}
+            {/* Menu / Forms */}
             <div className="px-5 pb-6 pt-2 flex-1 flex flex-col justify-end">
               {mode === 'menu' && (
                 <div className="space-y-3 animate-scroll-in">
@@ -131,7 +178,7 @@ export function HomeView({
                     fullWidth
                     data-start="true"
                     onClick={() => {
-                      playClickSound();
+                      fxTap();
                       onClearError();
                       setLocalError(null);
                       setMode('create');
@@ -144,7 +191,7 @@ export function HomeView({
                     variant="stone"
                     fullWidth
                     onClick={() => {
-                      playClickSound();
+                      fxTap();
                       onClearError();
                       setLocalError(null);
                       setMode('join');
@@ -157,7 +204,7 @@ export function HomeView({
                     variant="stone"
                     fullWidth
                     onClick={() => {
-                      playClickSound();
+                      fxTap();
                       onOpenRules();
                     }}
                   >
@@ -167,31 +214,29 @@ export function HomeView({
               )}
 
               {mode === 'create' && (
-                <ParchmentPanel className="animate-scroll-in">
-                  <div className="flex items-center justify-between mb-2">
+                <ParchmentPanel key={`create-${shakeKey}`} className={`animate-scroll-in ${activeError ? 'animate-shake' : ''}`}>
+                  <div className="flex items-center justify-between mb-3">
                     <h2 className="font-heading text-lg font-extrabold text-[#1f140d]">
                       Nuova Partita
                     </h2>
                     <button
                       type="button"
                       onClick={() => {
+                        fxTap();
                         setMode('menu');
                         setLocalError(null);
                         onClearError();
                       }}
-                      className="min-h-[36px] px-2.5 text-sm font-heading font-bold text-[#4f3622] hover:text-[#1f140d] inline-flex items-center gap-1 cursor-pointer"
+                      className="min-h-[36px] px-2 text-sm font-heading font-bold text-[#4f3622] hover:text-[#1f140d] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <ArrowLeft className="w-4 h-4" />
                       Indietro
                     </button>
                   </div>
-                  <p className="text-sm text-[#432f20] mb-3 leading-snug">
-                    Giocherai normalmente come gli altri partecipanti, ma gestirai l&apos;avvio e il ritmo delle fasi.
-                  </p>
                   <form onSubmit={handleSubmitCreate} className="space-y-3">
                     <div>
-                      <label htmlFor="create-name" className="block font-heading text-sm font-bold text-[#25170e] mb-1">
-                        Il tuo nome al tavolo
+                      <label htmlFor="create-name" className="block font-heading text-xs font-bold text-[#3f2b1b] mb-1">
+                        Il tuo nome
                       </label>
                       <input
                         id="create-name"
@@ -201,7 +246,7 @@ export function HomeView({
                         placeholder="Es. Ruggero"
                         value={playerName}
                         onChange={(e) => setPlayerName(e.target.value)}
-                        className="w-full min-h-[46px] px-3.5 rounded border-2 border-[#4e3824] bg-[#f8edd7] text-[#1d120a] placeholder:text-[#866d53] font-body text-lg font-semibold focus:outline-none focus:border-[#7a2022]"
+                        className="w-full min-h-[48px] px-3.5 rounded border-2 border-[#4e3824] bg-[#f8edd7] text-[#1d120a] placeholder:text-[#866d53] font-body text-lg font-semibold focus:outline-none focus:border-[#7a2022]"
                       />
                     </div>
                     {activeError && (
@@ -210,26 +255,27 @@ export function HomeView({
                       </p>
                     )}
                     <BevelButton type="submit" variant="crimson" fullWidth disabled={loading}>
-                      {loading ? 'Creazione stanza...' : 'Apri la Lobby'}
+                      {loading ? 'Apertura...' : 'Apri la Lobby'}
                     </BevelButton>
                   </form>
                 </ParchmentPanel>
               )}
 
               {mode === 'join' && (
-                <ParchmentPanel className="animate-scroll-in">
-                  <div className="flex items-center justify-between mb-2">
+                <ParchmentPanel key={`join-${shakeKey}`} className={`animate-scroll-in ${activeError ? 'animate-shake' : ''}`}>
+                  <div className="flex items-center justify-between mb-3">
                     <h2 className="font-heading text-lg font-extrabold text-[#1f140d]">
-                      Entra nel Villaggio
+                      Entra con Codice
                     </h2>
                     <button
                       type="button"
                       onClick={() => {
+                        fxTap();
                         setMode('menu');
                         setLocalError(null);
                         onClearError();
                       }}
-                      className="min-h-[36px] px-2.5 text-sm font-heading font-bold text-[#4f3622] hover:text-[#1f140d] inline-flex items-center gap-1 cursor-pointer"
+                      className="min-h-[36px] px-2 text-sm font-heading font-bold text-[#4f3622] hover:text-[#1f140d] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <ArrowLeft className="w-4 h-4" />
                       Indietro
@@ -237,8 +283,8 @@ export function HomeView({
                   </div>
                   <form onSubmit={handleSubmitJoin} className="space-y-3">
                     <div>
-                      <label htmlFor="join-code" className="block font-heading text-sm font-bold text-[#25170e] mb-1">
-                        Codice Partita
+                      <label htmlFor="join-code" className="block font-heading text-xs font-bold text-[#3f2b1b] mb-1">
+                        Codice Stanza
                       </label>
                       <input
                         id="join-code"
@@ -247,11 +293,11 @@ export function HomeView({
                         placeholder="AB7K92"
                         value={roomCode}
                         onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                        className="w-full min-h-[46px] px-3.5 rounded border-2 border-[#4e3824] bg-[#f8edd7] text-[#1d120a] placeholder:text-[#866d53] font-code text-xl tracking-[0.2em] uppercase text-center focus:outline-none focus:border-[#4e692c]"
+                        className="w-full min-h-[48px] px-3.5 rounded border-2 border-[#4e3824] bg-[#f8edd7] text-[#1d120a] placeholder:text-[#866d53] font-code text-xl tracking-[0.22em] uppercase text-center focus:outline-none focus:border-[#4e692c]"
                       />
                     </div>
                     <div>
-                      <label htmlFor="join-name" className="block font-heading text-sm font-bold text-[#25170e] mb-1">
+                      <label htmlFor="join-name" className="block font-heading text-xs font-bold text-[#3f2b1b] mb-1">
                         Il tuo nome
                       </label>
                       <input
@@ -262,7 +308,7 @@ export function HomeView({
                         placeholder="Es. Rosy"
                         value={playerName}
                         onChange={(e) => setPlayerName(e.target.value)}
-                        className="w-full min-h-[46px] px-3.5 rounded border-2 border-[#4e3824] bg-[#f8edd7] text-[#1d120a] placeholder:text-[#866d53] font-body text-lg font-semibold focus:outline-none focus:border-[#4e692c]"
+                        className="w-full min-h-[48px] px-3.5 rounded border-2 border-[#4e3824] bg-[#f8edd7] text-[#1d120a] placeholder:text-[#866d53] font-body text-lg font-semibold focus:outline-none focus:border-[#4e692c]"
                       />
                     </div>
                     {activeError && (
@@ -271,7 +317,7 @@ export function HomeView({
                       </p>
                     )}
                     <BevelButton type="submit" variant="moss" fullWidth disabled={loading}>
-                      {loading ? 'Accesso in corso...' : 'Unisciti alla Partita'}
+                      {loading ? 'Accesso...' : 'Entra'}
                     </BevelButton>
                   </form>
                 </ParchmentPanel>
@@ -280,70 +326,96 @@ export function HomeView({
           </GothicCardShell>
         </section>
 
-        {/* Desktop Atmospheric Tabletop Companion Panel (keeps 1440px rich and balanced without cluttering mobile) */}
+        {/* Quiet, High-Craft Desktop Companion (distilled copy + interactive role spotlight) */}
         <aside className="hidden lg:flex lg:col-span-6">
           <GothicCardShell className="w-full p-6 flex flex-col justify-between">
-            <div>
-              <RibbonBanner title="Cronache del Villaggio" subtitle="Gioco da tavolo dal vivo · 4–15 Giocatori" />
-
-              <div className="mt-4 rounded-md overflow-hidden border-2 border-[#2e3454] relative">
+            <div className="space-y-4">
+              {/* Atmospheric vignette */}
+              <div className="rounded-md overflow-hidden border-2 border-[#2e3454] relative">
                 <img
                   src="/assets/scenes/village-night-windows.png"
-                  alt="Case illuminate nella notte del villaggio"
+                  alt="Villaggio notturno"
                   referrerPolicy="no-referrer"
                   className="w-full h-40 object-cover object-center"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#121526]/90 via-transparent to-transparent flex items-end p-4">
-                  <p className="font-body italic text-base text-[#f3e3c2]">
-                    &ldquo;Quando scende la notte, ognuno chiude il proprio segreto nello smartphone. All&apos;alba, solo lo sguardo e la parola svelano il lupo.&rdquo;
+                <div className="absolute inset-0 bg-gradient-to-t from-[#111424] via-[#111424]/25 to-transparent flex items-end justify-between p-4">
+                  <p className="font-heading text-lg font-extrabold text-[#f4dfae]">
+                    Dal vivo, attorno al tavolo
                   </p>
+                  <span className="font-code text-xs text-[#cfd5ec]">4–15 giocatori</span>
                 </div>
               </div>
 
-              <ParchmentPanel className="mt-4">
-                <h2 className="font-heading text-base font-extrabold text-[#22150c] mb-2.5">
-                  Pensato per giocare insieme, dal vivo
-                </h2>
-                <ul className="space-y-2.5 text-[15px] text-[#2c1e14] leading-snug">
-                  <li className="flex items-start gap-2.5">
-                    <Users className="w-5 h-5 text-[#6d1f21] shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Nessuna registrazione:</strong> condividi il QR Code o il link al tavolo e inizia in meno di un minuto.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <ShieldAlert className="w-5 h-5 text-[#496328] shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Zero narratore dedicato:</strong> il gioco gestisce in automatico i 20 ruoli, le azioni notturne, le protezioni e la vittoria.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <BookOpen className="w-5 h-5 text-[#5b4125] shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Nessuna chat digitale:</strong> tutta la psicologia, i sospetti e i bluff restano faccia a faccia attorno al tavolo.
-                    </span>
-                  </li>
-                </ul>
-                <OrnamentDivider />
-                <div className="flex items-center justify-between text-sm text-[#4a3320]">
-                  <span>20 personaggi illustrati inclusi</span>
+              {/* Minimal 3-pillar strip (zero prose walls) */}
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                <div className="p-3 rounded border border-[#3a4164] bg-[#161a2e]/85">
+                  <QrCode className="w-5 h-5 text-[#e8cb8b] mx-auto mb-1.5" />
+                  <p className="font-heading text-xs font-bold text-[#f3e3c2]">QR Istantaneo</p>
+                </div>
+                <div className="p-3 rounded border border-[#3a4164] bg-[#161a2e]/85">
+                  <Sparkles className="w-5 h-5 text-[#e8cb8b] mx-auto mb-1.5" />
+                  <p className="font-heading text-xs font-bold text-[#f3e3c2]">Zero Narratore</p>
+                </div>
+                <div className="p-3 rounded border border-[#3a4164] bg-[#161a2e]/85">
+                  <Mic className="w-5 h-5 text-[#e8cb8b] mx-auto mb-1.5" />
+                  <p className="font-heading text-xs font-bold text-[#f3e3c2]">Solo a Voce</p>
+                </div>
+              </div>
+
+              {/* Interactive Role Spotlight Card */}
+              <ParchmentPanel>
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="font-heading text-xs font-extrabold text-[#5a3f26] tracking-wide">
+                    20 Personaggi Illustrati
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
-                      playClickSound();
-                      onOpenRules();
+                      fxCardFlip();
+                      setSpotlightIdx((i) => (i + 1) % SPOTLIGHT_ROLES.length);
                     }}
-                    className="font-heading font-bold text-[#741f21] underline underline-offset-4 hover:text-[#4d1112] cursor-pointer"
+                    className="min-h-[34px] px-2.5 rounded border border-[#725535]/60 bg-[#f4e5c5] text-xs font-heading font-bold text-[#2b1b0f] hover:brightness-105 inline-flex items-center gap-1 cursor-pointer"
                   >
-                    Sfoglia tutti i ruoli
+                    Prossimo
+                    <ChevronRight className="w-3.5 h-3.5" />
                   </button>
+                </div>
+
+                <div
+                  key={spotlightRole.id}
+                  className="flex items-center gap-4 animate-scroll-in"
+                >
+                  <RolePortrait roleId={spotlightRole.id} className="w-28 h-24 shrink-0" />
+                  <div className="min-w-0">
+                    <h2 className="font-heading text-xl font-extrabold text-[#1f130b]">
+                      {spotlightRole.name}
+                    </h2>
+                    <p
+                      className={`font-heading text-xs font-bold mt-0.5 ${
+                        spotlightRole.faction === 'wolves' ? 'text-[#821a1d]' : 'text-[#3c571e]'
+                      }`}
+                    >
+                      {spotlightRole.faction === 'wolves' ? 'Lupi · Anima Nera' : 'Villaggio · Anima Bianca'}
+                    </p>
+                    <p className="text-sm text-[#2e1f14] leading-snug mt-1.5">
+                      {spotlightRole.description}
+                    </p>
+                  </div>
                 </div>
               </ParchmentPanel>
             </div>
 
-            <div className="mt-4 flex items-center justify-between text-xs text-[#a5acc8] px-1">
-              <span>Ottimizzato per smartphone al tavolo</span>
-              <span>4 – 15 partecipanti</span>
+            <div className="mt-4 flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  fxTap();
+                  onOpenRules();
+                }}
+                className="min-h-[40px] px-3 font-heading text-sm font-bold text-[#ecd299] hover:text-white underline underline-offset-4 cursor-pointer"
+              >
+                Apri tutti i 20 personaggi
+              </button>
             </div>
           </GothicCardShell>
         </aside>

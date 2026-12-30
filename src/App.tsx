@@ -15,11 +15,26 @@ import {
   saveSession,
   type SavedSession,
 } from './lib/clientSocket';
-import { playDawnChime, playNightBell, playVictoryFanfare } from './lib/sound';
+import {
+  fxDawnBreak,
+  fxElimination,
+  fxError,
+  fxNightFall,
+  fxVictory,
+  fxVoteOpen,
+} from './lib/feedback';
+import { AtmosphereFX, PhaseCurtain } from './components/AtmosphereFX';
 import { HomeView } from './components/HomeView';
 import { LobbyView } from './components/LobbyView';
 import { GamePlayViews } from './components/GamePlayViews';
 import { HowToPlayModal } from './components/HowToPlayModal';
+
+interface CurtainState {
+  key: number;
+  label: string;
+  sublabel?: string;
+  tone: 'night' | 'day' | 'vote' | 'end';
+}
 
 export default function App() {
   const [game, setGame] = useState<ClientGameView | null>(null);
@@ -27,6 +42,7 @@ export default function App() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [initialRoomCode, setInitialRoomCode] = useState('');
+  const [curtain, setCurtain] = useState<CurtainState | null>(null);
 
   const socketRef = useRef<GameSocketClient | null>(null);
   const lastPhaseRef = useRef<string | null>(null);
@@ -39,9 +55,11 @@ export default function App() {
         setErrorBanner(null);
       },
       onError: (msg) => {
+        fxError();
         setErrorBanner(msg);
       },
       onKicked: (msg) => {
+        fxError();
         clearSession();
         setGame(null);
         setErrorBanner(msg);
@@ -55,7 +73,7 @@ export default function App() {
     });
   }, []);
 
-  // Mirror state to document.body.dataset.state for accessibility and verification
+  // Mirror state to document.body.dataset.state
   useEffect(() => {
     if (!game) {
       document.body.dataset.state = 'title';
@@ -66,21 +84,55 @@ export default function App() {
     }
   }, [game]);
 
-  // Play subtle medieval audio cues on phase transitions
+  // Trigger sensory cues & brief non-blocking phase curtain on real transitions
   useEffect(() => {
     if (!game) {
       lastPhaseRef.current = null;
+      setCurtain(null);
       return;
     }
-    if (lastPhaseRef.current && lastPhaseRef.current !== game.phase) {
-      if (game.phase === 'NIGHT') playNightBell();
-      else if (game.phase === 'DAWN_DAY') playDawnChime();
-      else if (game.phase === 'GAME_OVER') playVictoryFanfare(game.winner === 'wolves');
-    }
+
+    const prev = lastPhaseRef.current;
     lastPhaseRef.current = game.phase;
+
+    if (!prev || prev === game.phase) return;
+
+    let nextCurtain: Omit<CurtainState, 'key'> | null = null;
+    if (game.phase === 'NIGHT') {
+      fxNightFall();
+      nextCurtain = { label: `Notte ${game.round}`, sublabel: 'Silenzio al tavolo', tone: 'night' };
+    } else if (game.phase === 'DAWN_DAY') {
+      if (game.lastDawnReport && game.lastDawnReport.eliminatedIds.length > 0) {
+        fxElimination();
+      } else {
+        fxDawnBreak();
+      }
+      nextCurtain = { label: 'Alba', sublabel: `Giorno ${game.round}`, tone: 'day' };
+    } else if (game.phase === 'VOTING') {
+      fxVoteOpen();
+      nextCurtain = { label: 'Votazione', sublabel: 'Scegli il sospettato', tone: 'vote' };
+    } else if (game.phase === 'KAMIKAZE_REVENGE') {
+      fxElimination();
+      nextCurtain = { label: 'Kamikaze', sublabel: 'Ultimo gesto', tone: 'vote' };
+    } else if (game.phase === 'GAME_OVER') {
+      fxVictory(game.winner === 'wolves');
+      nextCurtain = {
+        label: game.winner === 'wolves' ? 'Vittoria dei Lupi' : 'Vittoria del Villaggio',
+        tone: 'end',
+      };
+    }
+
+    if (nextCurtain) {
+      const id = Date.now();
+      setCurtain({ key: id, ...nextCurtain });
+      const timer = window.setTimeout(() => {
+        setCurtain((curr) => (curr?.key === id ? null : curr));
+      }, 900);
+      return () => clearTimeout(timer);
+    }
   }, [game]);
 
-  // Check URL query (?room=CODE) or existing session on mount
+  // Restore session or read ?room=CODE on mount
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const roomFromUrl = params.get('room')?.trim().toUpperCase() || '';
@@ -130,7 +182,8 @@ export default function App() {
       connectSession(session);
       window.history.replaceState({}, '', `/?room=${res.roomCode}`);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Errore nella creazione della partita.');
+      fxError();
+      setErrorBanner(err instanceof Error ? err.message : 'Errore nella creazione.');
     } finally {
       setLoading(false);
     }
@@ -152,7 +205,8 @@ export default function App() {
       connectSession(session);
       window.history.replaceState({}, '', `/?room=${res.roomCode}`);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Impossibile unirsi alla partita.');
+      fxError();
+      setErrorBanner(err instanceof Error ? err.message : 'Codice non trovato.');
     } finally {
       setLoading(false);
     }
@@ -172,13 +226,32 @@ export default function App() {
     socketRef.current?.send(payload);
   };
 
+  const atmosphereMood: 'night' | 'day' | 'fire' =
+    game?.phase === 'DAWN_DAY'
+      ? 'day'
+      : game?.phase === 'VOTING' || game?.phase === 'VOTE_RESULT' || game?.phase === 'KAMIKAZE_REVENGE'
+        ? 'fire'
+        : 'night';
+
+  const bgClass = game?.phase === 'DAWN_DAY' ? 'gothic-day-bg' : 'gothic-sky-bg';
+
   return (
-    <div className="min-h-screen relative">
-      {/* Inline dismissible error toast when inside a room */}
+    <div className={`min-h-screen relative overflow-x-hidden transition-colors duration-500 ${bgClass}`}>
+      <AtmosphereFX mood={atmosphereMood} />
+
+      {curtain && (
+        <PhaseCurtain
+          key={curtain.key}
+          label={curtain.label}
+          sublabel={curtain.sublabel}
+          tone={curtain.tone}
+        />
+      )}
+
       {game && errorBanner && (
         <div
           role="alert"
-          className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-md border-2 border-[#330b0c] bg-[#8e2224] text-[#f9ebd1] shadow-xl flex items-center justify-between gap-3"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-md border-2 border-[#330b0c] bg-[#8e2224] text-[#f9ebd1] shadow-xl flex items-center justify-between gap-3 animate-shake"
         >
           <span className="font-body text-sm sm:text-base font-semibold">{errorBanner}</span>
           <button
@@ -186,7 +259,7 @@ export default function App() {
             onClick={() => setErrorBanner(null)}
             className="px-2 py-1 text-xs font-heading font-bold border border-[#f9ebd1]/40 rounded cursor-pointer"
           >
-            Chiudi
+            OK
           </button>
         </div>
       )}

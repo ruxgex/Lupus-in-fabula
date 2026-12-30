@@ -6,6 +6,8 @@
     --font-heading: 'Cinzel', Georgia, serif;
     --font-body: 'Crimson Pro', Georgia, serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-tactile: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   html,
@@ -39,71 +41,92 @@
 
 /* Nocturnal early-2000s gothic woodcut background */
 .gothic-sky-bg {
-  background-color: #111424;
+  background-color: #101322;
   background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(79, 89, 146, 0.36) 0%, rgba(22, 26, 48, 0.72) 52%, rgba(12, 14, 26, 0.98) 100%),
+    radial-gradient(ellipse at 50% 0%, rgba(84, 96, 158, 0.34) 0%, rgba(20, 24, 46, 0.76) 52%, rgba(11, 13, 24, 0.99) 100%),
     repeating-linear-gradient(
       45deg,
-      rgba(255, 240, 210, 0.015) 0px,
-      rgba(255, 240, 210, 0.015) 2px,
+      rgba(255, 240, 210, 0.014) 0px,
+      rgba(255, 240, 210, 0.014) 2px,
       transparent 2px,
-      transparent 8px
+      transparent 9px
     );
 }
 
 .gothic-day-bg {
-  background-color: #1a2138;
+  background-color: #182036;
   background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(125, 152, 206, 0.42) 0%, rgba(36, 45, 76, 0.85) 55%, rgba(16, 19, 34, 0.98) 100%);
+    radial-gradient(ellipse at 50% 0%, rgba(132, 160, 214, 0.42) 0%, rgba(34, 43, 72, 0.86) 56%, rgba(15, 18, 32, 0.99) 100%);
 }
 
 /* Hand-inked parchment scroll surface */
 .parchment-surface {
   background-color: #e4cca0;
   background-image:
-    radial-gradient(ellipse at 18% 12%, rgba(255, 248, 228, 0.48) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 90%, rgba(146, 108, 62, 0.35) 0%, transparent 60%),
-    linear-gradient(180deg, #ead5ad 0%, #dfc290 55%, #d2b07a 100%);
+    radial-gradient(ellipse at 16% 10%, rgba(255, 249, 232, 0.52) 0%, transparent 52%),
+    radial-gradient(ellipse at 86% 92%, rgba(142, 102, 56, 0.36) 0%, transparent 58%),
+    linear-gradient(180deg, #ebd6ae 0%, #dfc290 55%, #d1ae77 100%);
   color: #1f140d;
   border: 2px solid #2b1d13;
   box-shadow:
-    inset 0 0 0 1px rgba(255, 246, 224, 0.45),
-    inset 0 0 24px rgba(102, 68, 34, 0.28),
-    0 10px 26px rgba(0, 0, 0, 0.55);
+    inset 0 0 0 1px rgba(255, 246, 224, 0.48),
+    inset 0 0 24px rgba(102, 68, 34, 0.26),
+    0 12px 28px rgba(0, 0, 0, 0.54);
 }
 
 .parchment-row {
-  background: linear-gradient(180deg, rgba(247, 234, 206, 0.88) 0%, rgba(226, 201, 158, 0.88) 100%);
+  background: linear-gradient(180deg, rgba(248, 236, 210, 0.9) 0%, rgba(227, 202, 159, 0.9) 100%);
   border: 1.5px solid #59412b;
-  box-shadow: inset 0 1px 0 rgba(255, 250, 235, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 235, 0.68);
+  transition: transform 140ms var(--ease-tactile), border-color 140ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.parchment-row:active {
+  transform: scale(0.985);
 }
 
 .parchment-row-selected {
-  background: linear-gradient(180deg, #f3e2b5 0%, #dfbe7e 100%);
+  background: linear-gradient(180deg, #f5e5b8 0%, #e1bf7e 100%);
   border: 2px solid #35501b;
   box-shadow:
-    inset 0 0 0 1px rgba(255, 248, 224, 0.8),
-    0 2px 8px rgba(45, 68, 22, 0.25);
+    inset 0 0 0 1px rgba(255, 250, 230, 0.85),
+    0 3px 10px rgba(45, 68, 22, 0.26);
+  transition: transform 140ms var(--ease-tactile), border-color 140ms ease, box-shadow 160ms ease;
 }
 
 /* Ornate gothic card border */
 .gothic-frame {
-  border: 2px solid #3b405f;
+  border: 2px solid #3d4364;
   box-shadow:
-    inset 0 0 0 2px #141729,
-    inset 0 0 0 3px #4b5278,
-    0 18px 46px rgba(0, 0, 0, 0.72);
+    inset 0 0 0 2px #131627,
+    inset 0 0 0 3px #4e567e,
+    0 20px 52px rgba(0, 0, 0, 0.75);
 }
 
-/* Tactile early-2000s beveled RPG buttons */
+/* Tactile early-2000s beveled RPG buttons with specular hover gleam */
 .rpg-btn {
   position: relative;
+  overflow: hidden;
   border: 2px solid #1c130d;
   font-family: var(--font-heading);
   font-weight: 700;
   letter-spacing: 0.03em;
-  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  transition: transform 120ms var(--ease-tactile), filter 150ms ease, box-shadow 150ms ease;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.62);
+}
+
+.rpg-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 248, 228, 0.16) 48%, transparent 72%);
+  transform: translateX(-115%);
+  transition: transform 420ms var(--ease-spring);
+  pointer-events: none;
+}
+
+.rpg-btn:hover:not(:disabled)::before {
+  transform: translateX(115%);
 }
 
 .rpg-btn::after {
@@ -116,68 +139,114 @@
 }
 
 .rpg-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
+  filter: brightness(1.07);
 }
 
 .rpg-btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.99);
+  transform: translateY(2px) scale(0.985);
 }
 
 .rpg-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.46;
   cursor: not-allowed;
-  filter: saturate(0.55);
+  filter: saturate(0.5);
 }
 
 .rpg-btn-crimson {
-  background: linear-gradient(180deg, #9b2d2f 0%, #7a2022 52%, #591416 100%);
+  background: linear-gradient(180deg, #9e2f31 0%, #7a2022 52%, #571315 100%);
   color: #f8ebd1;
   box-shadow:
-    inset 0 2px 0 rgba(255, 196, 180, 0.35),
-    inset 0 -3px 0 rgba(42, 7, 8, 0.75),
-    0 5px 14px rgba(0, 0, 0, 0.55);
+    inset 0 2px 0 rgba(255, 198, 182, 0.38),
+    inset 0 -3px 0 rgba(42, 7, 8, 0.78),
+    0 6px 16px rgba(0, 0, 0, 0.56);
 }
 
 .rpg-btn-moss {
-  background: linear-gradient(180deg, #69893d 0%, #4e692c 52%, #35491c 100%);
+  background: linear-gradient(180deg, #6c8d3f 0%, #4e692c 52%, #34481b 100%);
   color: #f8f0dc;
   box-shadow:
-    inset 0 2px 0 rgba(212, 240, 168, 0.35),
-    inset 0 -3px 0 rgba(24, 36, 12, 0.75),
-    0 5px 14px rgba(0, 0, 0, 0.52);
+    inset 0 2px 0 rgba(214, 242, 170, 0.38),
+    inset 0 -3px 0 rgba(24, 36, 12, 0.78),
+    0 6px 16px rgba(0, 0, 0, 0.52);
 }
 
 .rpg-btn-stone {
-  background: linear-gradient(180deg, #b8ab9a 0%, #968978 52%, #72675a 100%);
+  background: linear-gradient(180deg, #bcb09e 0%, #968978 52%, #706558 100%);
   color: #1f1610;
   text-shadow: 0 1px 0 rgba(255, 248, 232, 0.45);
   box-shadow:
-    inset 0 2px 0 rgba(255, 248, 236, 0.55),
-    inset 0 -3px 0 rgba(54, 46, 38, 0.65),
+    inset 0 2px 0 rgba(255, 248, 236, 0.56),
+    inset 0 -3px 0 rgba(54, 46, 38, 0.66),
     0 5px 14px rgba(0, 0, 0, 0.5);
 }
 
 .rpg-btn-parchment {
-  background: linear-gradient(180deg, #e7cfa3 0%, #cfa972 52%, #b08850 100%);
+  background: linear-gradient(180deg, #ebd3a8 0%, #cfa972 52%, #ae864e 100%);
   color: #23160d;
-  text-shadow: 0 1px 0 rgba(255, 248, 228, 0.5);
+  text-shadow: 0 1px 0 rgba(255, 248, 228, 0.52);
   box-shadow:
-    inset 0 2px 0 rgba(255, 246, 222, 0.6),
-    inset 0 -3px 0 rgba(88, 56, 24, 0.55),
-    0 4px 12px rgba(0, 0, 0, 0.45);
+    inset 0 2px 0 rgba(255, 246, 222, 0.62),
+    inset 0 -3px 0 rgba(88, 56, 24, 0.58),
+    0 4px 12px rgba(0, 0, 0, 0.46);
 }
 
 .wooden-sign {
-  background: linear-gradient(180deg, #8b5b36 0%, #6d4323 55%, #513018 100%);
+  background: linear-gradient(180deg, #8d5d38 0%, #6d4323 55%, #4f2e17 100%);
   border: 2px solid #241309;
   color: #f6e7c8;
   box-shadow:
-    inset 0 2px 0 rgba(226, 179, 126, 0.35),
-    inset 0 -3px 0 rgba(34, 17, 7, 0.7),
-    0 6px 14px rgba(0, 0, 0, 0.55);
+    inset 0 2px 0 rgba(226, 179, 126, 0.38),
+    inset 0 -3px 0 rgba(34, 17, 7, 0.72),
+    0 6px 16px rgba(0, 0, 0, 0.56);
 }
 
-@keyframes gentle-fade-in {
+/* 3D Secret Role Card Flip Stage */
+.card-flip-stage {
+  perspective: 1200px;
+}
+
+.card-flip-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 560ms var(--ease-spring);
+}
+
+.card-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-face-back {
+  transform: rotateY(180deg);
+}
+
+/* Crimson Wax Seal */
+.wax-seal {
+  background: radial-gradient(circle at 35% 30%, #b73537 0%, #831d20 55%, #551012 100%);
+  border: 2px solid #35090a;
+  box-shadow:
+    inset 0 2px 4px rgba(255, 195, 180, 0.35),
+    inset 0 -3px 6px rgba(32, 4, 5, 0.7),
+    0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+/* Keyframes (strictly compositor-only transform & opacity) */
+@keyframes scroll-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes row-stagger {
   from {
     opacity: 0;
     transform: translateY(6px);
@@ -188,12 +257,131 @@
   }
 }
 
+@keyframes mote-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.75);
+  }
+  25% {
+    opacity: 0.55;
+  }
+  75% {
+    opacity: 0.42;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(12px, -46px, 0) scale(1.1);
+  }
+}
+
+@keyframes phase-curtain {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1.5deg);
+  }
+}
+
+@keyframes shake-x {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .animate-scroll-in {
-  animation: gentle-fade-in 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: scroll-in 260ms var(--ease-spring) forwards;
+}
+
+.animate-row-in {
+  opacity: 0;
+  animation: row-stagger 240ms var(--ease-spring) forwards;
+}
+
+.animate-mote-drift {
+  animation: mote-drift 10s linear infinite;
+}
+
+.animate-phase-curtain {
+  animation: phase-curtain 860ms var(--ease-spring) forwards;
+}
+
+.animate-float-slow {
+  animation: float-slow 3.4s ease-in-out infinite;
+}
+
+.animate-shake {
+  animation: shake-x 320ms ease-out;
+}
+
+.animate-pop-in {
+  animation: pop-in 200ms var(--ease-spring) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-scroll-in {
-    animation: none;
+  .animate-scroll-in,
+  .animate-row-in,
+  .animate-mote-drift,
+  .animate-phase-curtain,
+  .animate-float-slow,
+  .animate-shake,
+  .animate-pop-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .card-flip-inner {
+    transition: none !important;
+  }
+  .rpg-btn::before {
+    display: none;
   }
 }
