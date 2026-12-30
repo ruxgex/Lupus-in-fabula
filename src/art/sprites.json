@@ -15,10 +15,6 @@
   19,
   20
  ],
- "fumetto-no": [
-  19,
-  20
- ],
  "fumetto-si": [
   20,
   19
@@ -58,14 +54,6 @@
  "libro": [
   26,
   20
- ],
- "mirino": [
-  17,
-  16
- ],
- "pergamena": [
-  19,
-  23
  ],
  "ruolo-cacciatore": [
   37,
@@ -198,10 +186,6 @@
  "stendardo-zanne": [
   31,
   36
- ],
- "teschio": [
-  19,
-  20
  ],
  "torcia": [
   7,

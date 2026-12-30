@@ -228,10 +228,3 @@ export function fxVictory(wolvesWon: boolean) {
     playTone(880, 0.6, 'sine', 0.06, 0.39);
   }
 }
-
-// Backwards-compatible aliases
-export const playClickSound = fxTap;
-export const playConfirmSound = fxConfirm;
-export const playNightBell = fxNightFall;
-export const playDawnChime = fxDawnBreak;
-export const playVictoryFanfare = fxVictory;

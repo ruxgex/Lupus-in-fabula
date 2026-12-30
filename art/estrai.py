@@ -47,6 +47,8 @@ SPRITE = {
     "lettera": ("01-base", 1350, 496, 1470, 584),
     "libro": ("01-base", 1490, 488, 1632, 592),
 }
+# Contano per la palette, ma il gioco per ora non li usa: non vengono salvati
+RISERVA = {"mirino", "fumetto-no", "teschio", "pergamena"}
 SCENE = {
     "scena-lupo": ("01-base", 20, 644, 462, 864),
     "scena-notte": ("01-base", 484, 644, 886, 864),
@@ -184,9 +186,9 @@ if __name__ == "__main__":
     sprite = {n: scontorna(griglia(*b), liscia=n == "lettera") for n, b in SPRITE.items()}
     scene = {n: griglia(*b) for n, b in SCENE.items()}
     pal = palette([a[m] for a, m in sprite.values()] + [a.reshape(-1, 3) for a in scene.values()])
-    np.save(os.path.join(QUI, "palette.npy"), pal.astype("uint8"))
     for n, (a, m) in sprite.items():
-        salva(n, contorna(alla_palette(a, pal), m, sotto=n.startswith("ruolo-")))
+        if n not in RISERVA:
+            salva(n, contorna(alla_palette(a, pal), m, sotto=n.startswith("ruolo-")))
     for n, a in scene.items():
         salva(n, alla_palette(a, pal))
     salva("scena-rogo", tinta_rogo(alla_palette(scene["scena-notte"], pal)))

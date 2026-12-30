@@ -281,29 +281,6 @@ export const ROLE_DEFINITIONS: Record<RoleId, RoleDefinition> = {
   },
 };
 
-export const ALL_ROLE_IDS: RoleId[] = [
-  'contadino',
-  'cacciatore',
-  'guardia',
-  'veggente',
-  'civetta',
-  'bardo',
-  'druido',
-  'sindaco',
-  'immortale',
-  'fenice',
-  'kamikaze',
-  'matto',
-  'mitomane',
-  'sosia',
-  'prostituta',
-  'figlio_dei_lupi',
-  'assassino',
-  'lupo_mannaro',
-  'vampiro',
-  'veggente_supremo',
-];
-
 /** Vero se, in questa notte, il ruolo non ha un'azione che conta. */
 export function isPassiveAtNight(roleId: RoleId, round: number): boolean {
   const action = ROLE_DEFINITIONS[roleId].nightAction;
