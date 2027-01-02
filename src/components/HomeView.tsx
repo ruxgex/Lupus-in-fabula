@@ -156,7 +156,7 @@ export function HomeView({
       <h1 className="titolo oro rilievo text-[clamp(4rem,min(22vw,13dvh),7.5rem)] leading-[0.72]">
         Lupus
         <br />
-        in Fabula
+        in Tabula
       </h1>
       <div>
         <div className="finestra -mx-1 !p-0">
